@@ -4,7 +4,7 @@ import { type Route, go } from '../router'
 import { actions, useStore } from '../store'
 import { Btn, Icon, Meta, TopBar, VacancyArt, toast, useDesktop } from '../ui'
 import { DetailDrawer } from './Detail'
-import { ChipsRow, FilterSheet, ProfileEditor } from './Filters'
+import { ChipsRow, FilterSheet, NoProfile, ProfileEditor } from './Filters'
 
 function SwipeCard({ v, regio, onSaved, onOpen, selected, nudge }: { v: Vacancy; regio: string; onSaved: (v: Vacancy) => void; onOpen: (id: string) => void; selected: boolean; nudge: boolean }) {
   const [dx, setDx] = useState(0)
@@ -84,6 +84,19 @@ function SwipeCard({ v, regio, onSaved, onOpen, selected, nudge }: { v: Vacancy;
 
 export function Feed({ route }: { route: Route }) {
   const st = useStore()
+  if (!st.profiles.length) {
+    return (
+      <>
+        <TopBar title="Ontdek" />
+        <div className="pad"><NoProfile /></div>
+      </>
+    )
+  }
+  return <ProfileFeed route={route} />
+}
+
+function ProfileFeed({ route }: { route: Route }) {
+  const st = useStore()
   const desktop = useDesktop()
   const active = st.profiles.find((p) => p.id === st.activeProfileId) ?? st.profiles[0]
   const [editing, setEditing] = useState<'edit' | 'new' | null>(null)
@@ -136,7 +149,7 @@ export function Feed({ route }: { route: Route }) {
             <p className="inline-save" role="status">
               <span>Niet opgeslagen in je zoekprofiel</span>
               <button className="link" onClick={() => actions.setDraft(active.id, null)}>Terugzetten</button>
-              {active.id !== 'default' && <button className="link" onClick={saveInto}>Opslaan in “{active.name}”</button>}
+              <button className="link" onClick={saveInto}>Opslaan in “{active.name}”</button>
               <button className="link strong" onClick={() => setEditing('new')}>Sla op als zoekprofiel</button>
             </p>
           )}

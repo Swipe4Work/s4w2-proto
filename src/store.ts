@@ -1,8 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { type Filters, type Question, SLOTS, autoName, emptyFilters, screeningFor, vacancyById, withDefaults } from './data'
+import { type Filters, type Question, SLOTS, autoName, screeningFor, vacancyById, withDefaults } from './data'
 
 export type SearchProfile = { id: string; name: string; prefs: Filters; notify: boolean; scout: boolean }
-export type Cv = { file: string; name: string; email: string; functie: string; regio: string; skills: string[]; ervaring: string[] }
+export type Cv = { file: string; name: string; email: string; functie: string; regio: string; skills: string[]; ervaring: string[]; woonplaats: string; huidigeBaan: string; opleiding: string; eerder: string }
 export type Profile = {
   created: boolean
   name: string
@@ -53,11 +53,10 @@ export type State = {
 const KEY = 's4w2-proto-v2'
 
 const emptyProfile = (): Profile => ({ created: false, name: '', email: '', skills: [], cv: null })
-const defaultProfile = (): SearchProfile => ({ id: 'default', name: 'Alle vacatures', prefs: { ...emptyFilters(), afstand: 999 }, notify: false, scout: false })
 const initial = (): State => ({
   onboarded: true,
-  profiles: [defaultProfile()],
-  activeProfileId: 'default',
+  profiles: [],
+  activeProfileId: '',
   profile: emptyProfile(),
   saved: [],
   apps: [],
@@ -73,7 +72,9 @@ function load(): State {
       const parsed = JSON.parse(raw)
       const merged: State = { ...initial(), ...parsed }
       if (parsed.welcomeSeen === undefined) merged.welcomeSeen = !!parsed.onboarded // bestaande gebruikers zien het welkomstvenster niet opnieuw
-      if (!merged.profiles.length) { merged.profiles = [defaultProfile()]; merged.activeProfileId = 'default' }
+      // het oude standaardprofiel "Alle vacatures" bestaat niet meer
+      merged.profiles = merged.profiles.filter((p) => p.id !== 'default')
+      if (!merged.profiles.some((p) => p.id === merged.activeProfileId)) merged.activeProfileId = merged.profiles[0]?.id ?? ''
       merged.onboarded = true
       merged.drafts = {}
       // sectorfilter bestaat niet meer: oude opgeslagen filters opschonen
@@ -138,13 +139,16 @@ const sys = (body: string, subject: string, delay: number, extra: Partial<Msg> =
 })
 
 export const actions = {
-  completeOnboarding(prefs: Partial<Filters>, cv: Cv | null, name?: string) {
-    const f = withDefaults(prefs)
-    const p: SearchProfile = { id: id(), name: name?.trim() || autoName(f), prefs: f, notify: true, scout: false }
-    update((s) => {
-      const onlyDefault = s.profiles.length === 1 && s.profiles[0].id === 'default'
-      return { ...s, welcomeSeen: true, profiles: onlyDefault ? [p] : [...s.profiles, p], activeProfileId: p.id, profile: { ...s.profile, cv, skills: cv ? cv.skills : s.profile.skills } }
-    })
+  /** Bewaar de voorgestelde (aangevinkte) zoekprofielen uit het cv. */
+  saveSuggestedProfiles(list: { name: string; prefs: Filters }[], cv: Cv | null) {
+    const added: SearchProfile[] = list.map((x) => ({ id: id(), name: x.name.trim() || autoName(x.prefs), prefs: withDefaults(x.prefs), notify: true, scout: false }))
+    update((s) => ({
+      ...s,
+      welcomeSeen: true,
+      profiles: [...s.profiles, ...added],
+      activeProfileId: added[0]?.id ?? s.activeProfileId,
+      profile: { ...s.profile, cv: cv ?? s.profile.cv, skills: cv ? [...new Set([...s.profile.skills, ...cv.skills])] : s.profile.skills },
+    }))
   },
   setDraft(key: string, f: Filters | null) {
     update((s) => {
@@ -207,8 +211,7 @@ export const actions = {
       thread.push(sys(`${v.company} zoekt iemand met de volgende skills. Een paar daarvan staan nog niet in je profiel. Heb je ze wel? Voeg ze dan direct toe, dan komt je sollicitatie sterker binnen. Heb je ze niet? Geen probleem, je kunt gewoon solliciteren.`, 'Skills die ' + v.company + ' zoekt', 9000, { kind: 'skills', missing }))
     const app: Application = { id: id(), vacancyId: vid, createdAt: Date.now(), screeningDone: false, skillsDone: missing.length === 0, thread }
     update((s) => {
-      const base = s.profiles.length ? s : { ...s, profiles: [{ id: 'default', name: 'Alle vacatures', prefs: { ...emptyFilters(), afstand: 999 }, notify: true, scout: false }], activeProfileId: 'default' }
-      return { ...base, onboarded: true, saved: s.saved.filter((x) => x !== vid), apps: [app, ...s.apps] }
+      return { ...s, onboarded: true, saved: s.saved.filter((x) => x !== vid), apps: [app, ...s.apps] }
     })
     return app.id
   },
@@ -281,7 +284,7 @@ export const actions = {
   reset() {
     localStorage.removeItem(KEY)
     set(initial())
-    window.location.hash = '/feed'
+    window.location.hash = '/'
   },
 }
 

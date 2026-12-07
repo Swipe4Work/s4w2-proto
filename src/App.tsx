@@ -40,8 +40,8 @@ function DemoSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
         <button onClick={run(() => toast(actions.employerPing() ? 'Werkgever stuurt een bericht…' : 'Solliciteer eerst op een vacature'))}>
           <b>Werkgever stuurt een los bericht</b><small>Naar je nieuwste sollicitatie</small>
         </button>
-        <button onClick={run(() => { actions.showWelcome(); go('/feed') })}>
-          <b>Toon welkomstvenster opnieuw</b><small>De korte onboarding over de feed</small>
+        <button onClick={run(() => { actions.showWelcome(); go('/') })}>
+          <b>Toon welkomstvenster opnieuw</b><small>Cv uploaden en zoekprofielen laten voorstellen</small>
         </button>
         <button className="danger" onClick={run(() => actions.reset())}>
           <b>Alles resetten</b><small>Wis alle demo-data en begin opnieuw</small>
@@ -72,8 +72,8 @@ export default function App() {
 
   // Startroute: direct de app in
   useEffect(() => {
-    if (!root || root === 'onboarding') go('/feed', true)
-  }, [root])
+    if (!root) go(st.profiles.length ? '/feed' : '/zoeken', true)
+  }, [root]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const bare = ['vacature', 'solliciteren', ''].includes(root)
   const hideNav = bare || route.segs.length > 1 || root === 'vergelijk'
@@ -124,7 +124,7 @@ export default function App() {
         </nav>
       )}
       <button className="demo-fab" aria-label="Demo-opties" onClick={openDemo}><Icon n="gear" size={16} /> Demo</button>
-      {root === 'feed' && !st.welcomeSeen && <Welcome />}
+      {['feed', 'zoeken'].includes(root) && !route.q.get('bron') && !st.welcomeSeen && <Welcome />}
       <ToastHost />
       <DemoSheet open={demo} onClose={closeDemo} />
     </div>

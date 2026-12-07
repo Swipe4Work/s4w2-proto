@@ -3,7 +3,7 @@ import { emptyFilters, filterChips, search } from '../data'
 import { go } from '../router'
 import { type SearchProfile, actions, useStore } from '../store'
 import { Btn, Chip, Icon, Switch, TopBar, toast } from '../ui'
-import { ProfileEditor } from './Filters'
+import { NoProfile, ProfileEditor } from './Filters'
 import { AccountModal } from './ProfileBuilder'
 
 function ProfileCard({ sp, active, onEdit }: { sp: SearchProfile; active: boolean; onEdit: () => void }) {
@@ -49,12 +49,19 @@ export function ProfileScreen() {
     <>
       <TopBar title="Profiel" />
       <div className="pad">
-        <h2 className="section-h first">Zoekprofielen</h2>
-        <p className="muted">Elk zoekprofiel heeft een eigen naam en filters, en je stelt per zoekprofiel in of je meldingen wilt en of werkgevers je mogen scouten. Handig voor jezelf op verschillende locaties, of voor iemand anders.</p>
-        <div className="sp-grid">
-          {st.profiles.map((sp) => <ProfileCard key={sp.id} sp={sp} active={sp.id === st.activeProfileId} onEdit={() => setEditor(sp.id)} />)}
-        </div>
-        <Btn kind="yellow" onClick={() => setEditor('new')}>Nieuw zoekprofiel</Btn>
+        {st.profiles.length === 0 ? (
+          <NoProfile compact />
+        ) : (
+          <>
+            <h2 className="section-h first">Zoekprofielen</h2>
+            <p className="muted">Elk zoekprofiel heeft een eigen naam en filters, en je stelt per zoekprofiel in of je meldingen wilt en of werkgevers je mogen scouten. Handig voor jezelf op verschillende locaties, of voor iemand anders.</p>
+            <div className="sp-grid">
+              {st.profiles.map((sp) => <ProfileCard key={sp.id} sp={sp} active={sp.id === st.activeProfileId} onEdit={() => setEditor(sp.id)} />)}
+            </div>
+            <Btn kind="yellow" onClick={() => setEditor('new')}>Nieuw zoekprofiel</Btn>
+
+          </>
+        )}
 
         <h2 className="section-h">Mijn gegevens</h2>
         <section className="card">

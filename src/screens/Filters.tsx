@@ -101,7 +101,7 @@ export function ProfileEditor({ open, onClose, profile, initial, onSaved }: { op
   return (
     <Sheet open={open} onClose={onClose} title={editing ? 'Zoekprofiel beheren' : initial && JSON.stringify(initial) !== JSON.stringify(emptyFilters()) ? 'Sla op als zoekprofiel' : 'Nieuw zoekprofiel'}
       footer={<>
-        {editing && st.profiles.length > 1 ? <button className="link danger" onClick={() => { actions.deleteSearchProfile(profile!.id); toast('Zoekprofiel verwijderd'); onClose() }}>Verwijderen</button> : <span />}
+        {editing ? <button className="link danger" onClick={() => { actions.deleteSearchProfile(profile!.id); toast('Zoekprofiel verwijderd'); onClose() }}>Verwijderen</button> : <span />}
         <Btn kind="yellow" onClick={save}>{editing ? 'Opslaan' : 'Zoekprofiel opslaan'}</Btn>
       </>}>
       <label className="field">
@@ -124,5 +124,30 @@ export function ProfileEditor({ open, onClose, profile, initial, onSaved }: { op
       </div>
       <AccountModal open={building} onClose={() => setBuilding(false)} onDone={() => setScout(true)} title="Eerst even je profiel" intro="Om gescout te kunnen worden hebben we je profiel nodig. Je naam blijft verborgen voor werkgevers tot jij reageert." cta="Profiel opslaan en scouting aan" />
     </Sheet>
+  )
+}
+
+/** Uitleg + eerste stap voor wie nog geen zoekprofiel heeft. */
+export function NoProfile({ compact }: { compact?: boolean }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+    <div className={`noprofile${compact ? ' compact' : ''}`}>
+      <span className="empty-emoji">🎯</span>
+      <h2>Wat is een zoekprofiel?</h2>
+      <p>Een zoekprofiel is een opgeslagen zoekopdracht. Je geeft het een naam en kiest wat je zoekt: functie, regio, afstand, salaris en uren. Wij tonen daarna de passende vacatures in <b>Ontdek</b> en melden het als er nieuwe bijkomen.</p>
+      <ul className="np-points">
+        <li><b>Meerdere profielen</b><span>Voor jezelf op een andere locatie, of voor iemand anders.</span></li>
+        <li><b>Meldingen per profiel</b><span>Je bepaalt zelf voor welk profiel je een seintje wilt.</span></li>
+        <li><b>Scouting per profiel</b><span>Werkgevers kunnen je (anoniem) vinden voor de profielen die jij kiest.</span></li>
+      </ul>
+      <Btn kind="yellow" onClick={() => setOpen(true)}>Mijn eerste zoekprofiel instellen</Btn>
+      <div className="np-alt">
+        <button className="link" onClick={() => actions.showWelcome()}>Laat ons profielen voorstellen op basis van je cv</button>
+        <a className="link" href="#/zoeken">Of zoek eerst zelf, bewaren kan altijd</a>
+      </div>
+    </div>
+    {open && <ProfileEditor open onClose={() => setOpen(false)} initial={emptyFilters()} />}
+    </>
   )
 }

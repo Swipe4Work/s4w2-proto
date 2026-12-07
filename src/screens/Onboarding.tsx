@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import logo from '../assets/logo.svg'
-import { CITY_NAMES, DISTANCES, FUNCTIES, autoName, distLabel, emptyFilters } from '../data'
+import { type Filters, distLabel, filterChips, search, withDefaults } from '../data'
+import { go } from '../router'
 import { type Cv, actions } from '../store'
 import { Btn, Chip, Icon } from '../ui'
 
@@ -8,21 +9,50 @@ export const DEMO_CV: Cv = {
   file: 'cv-sam-jansen.pdf',
   name: 'Sam Jansen',
   email: 'sam.jansen@example.nl',
-  functie: 'Marketeer',
+  functie: 'Marketing medewerker',
   regio: 'Groningen',
+  woonplaats: 'Groningen',
+  huidigeBaan: 'Marketing medewerker bij Studio Noord',
+  opleiding: 'HBO Communicatie',
+  eerder: 'Stagiair communicatie bij Gemeente Haren',
   skills: ['Social media', 'Copywriting', 'Canva', 'SEO'],
   ervaring: ['Marketing medewerker · Studio Noord (2021–nu)', 'Stagiair communicatie · Gemeente Haren (2020)'],
 }
 
+type Suggestion = { id: string; name: string; prefs: Filters; reason: string; on: boolean }
+
+/** Gesimuleerde "AI": stelt zoekprofielen voor op basis van woonplaats, huidige baan, opleiding en eerdere ervaring. */
+const lc = (t: string) => t.charAt(0).toLowerCase() + t.slice(1)
+
+function suggest(cv: Cv): Suggestion[] {
+  return [
+    { id: 's1', name: 'Marketing dichtbij', on: true, prefs: withDefaults({ functie: 'Marketing', regio: cv.woonplaats, afstand: 25 }),
+      reason: `Je huidige baan (${lc(cv.huidigeBaan)}), binnen 25 km van waar je woont.` },
+    { id: 's2', name: 'Communicatie in de regio', on: true, prefs: withDefaults({ functie: 'Communicatie', regio: cv.woonplaats, afstand: 50 }),
+      reason: `Je opleiding (${cv.opleiding}) en eerdere ervaring (${lc(cv.eerder)}).` },
+    { id: 's3', name: 'Social media & content', on: true, prefs: withDefaults({ functie: 'Social media', regio: cv.woonplaats, afstand: 50 }),
+      reason: `Gebaseerd op je skills: ${cv.skills.slice(0, 3).join(', ').toLowerCase()}.` },
+    { id: 's4', name: 'Een stap verder: marketing manager', on: false, prefs: withDefaults({ functie: 'Marketing manager', regio: cv.woonplaats, afstand: 100 }),
+      reason: 'Een logische volgende stap na ruim 3 jaar ervaring. Mogelijk iets verder reizen.' },
+    { id: 's5', name: 'Marketing in de Randstad', on: false, prefs: withDefaults({ functie: 'Marketing', regio: 'Utrecht', afstand: 50 }),
+      reason: 'Veel marketingwerk in de Randstad. Handig als je overweegt te verhuizen of te pendelen.' },
+  ]
+}
+
+const READ_STEPS = (cv: Cv) => [
+  ['Woonplaats', cv.woonplaats],
+  ['Huidige functie', cv.huidigeBaan],
+  ['Opleiding', cv.opleiding],
+  ['Eerdere ervaring', cv.eerder],
+  ['Skills', cv.skills.join(', ')],
+]
+
 /** Korte onboarding die over de app heen verschijnt en altijd weggeklikt kan worden. */
 export function Welcome() {
-  const [step, setStep] = useState<'intro' | 'cv' | 'vragen'>('intro')
-  const [reading, setReading] = useState(false)
-  const [cv, setCv] = useState<Cv | null>(null)
-  const [functie, setFunctie] = useState('')
-  const [regio, setRegio] = useState('Groningen')
-  const [afstand, setAfstand] = useState(50)
-  const [naam, setNaam] = useState('')
+  const [step, setStep] = useState<'intro' | 'lezen' | 'voorstel'>('intro')
+  const [shown, setShown] = useState(0)
+  const [items, setItems] = useState<Suggestion[]>([])
+  const cv = DEMO_CV
 
   const close = () => actions.dismissWelcome()
   useEffect(() => {
@@ -31,106 +61,93 @@ export function Welcome() {
     return () => window.removeEventListener('keydown', k)
   }, [])
 
-  function upload() {
-    setReading(true)
-    setTimeout(() => {
-      setReading(false)
-      setCv(DEMO_CV)
-      setFunctie(DEMO_CV.functie)
-      setRegio(DEMO_CV.regio)
-    }, 1400)
+  // De "AI" leest het cv: gevonden gegevens verschijnen een voor een
+  useEffect(() => {
+    if (step !== 'lezen') return
+    const steps = READ_STEPS(cv).length
+    const t = setInterval(() => setShown((n) => n + 1), 650)
+    const done = setTimeout(() => { setItems(suggest(cv)); setStep('voorstel') }, 650 * (steps + 1) + 500)
+    return () => { clearInterval(t); clearTimeout(done) }
+  }, [step, cv])
+
+  const chosen = items.filter((i) => i.on)
+  function save() {
+    actions.saveSuggestedProfiles(chosen.map((i) => ({ name: i.name, prefs: i.prefs })), cv)
+    go('/feed')
   }
-  function finish() {
-    actions.completeOnboarding({ functie: functie.trim(), regio, afstand }, cv, naam)
+  function skip() {
+    close()
+    go('/zoeken')
   }
 
   return (
     <div className="welcome-wrap" onClick={close}>
       <div className={`welcome${step === 'intro' ? ' navy' : ''}`} role="dialog" aria-modal="true" aria-label="Welkom bij Swipe4Work" onClick={(e) => e.stopPropagation()}>
         <button className="icon-btn welcome-x" aria-label="Sluiten, direct beginnen" onClick={close}><Icon n="x" /></button>
-        {step !== 'intro' && (
-          <button className="icon-btn welcome-back" aria-label="Terug" onClick={() => setStep(step === 'vragen' ? 'cv' : 'intro')}><Icon n="back" /></button>
-        )}
 
         {step === 'intro' && (
           <>
             <img className="welcome-logo" src={logo} alt="Swipe4Work" />
             <p className="kicker">Swipe. Match. Work.</p>
-            <h2>Vind werk dat <em>écht</em> bij je past</h2>
-            <p className="lead">Je ziet alle vacatures al. Wil je ze op jou laten aansluiten? Dat kost een minuut en hoeft niet: geen account, geen cv, geen motivatiebrief.</p>
+            <h2>Wij helpen je met <em>zoekprofielen</em></h2>
+            <p className="lead">Upload je cv en onze slimme AI stelt zoekprofielen voor op basis van waar je woont, je huidige baan, je opleiding en wat je eerder deed. Jij kiest welke je bewaart.</p>
             <ul className="usp">
-              <li><b>Leuk</b> Scroll door de feed en bewaar wat je aanspreekt</li>
-              <li><b>Eerlijk</b> Werkgevers zien pas wie je bent als jij solliciteert</li>
-              <li><b>Snel</b> Solliciteren in een paar tikken</li>
+              <li><b>Zoekprofiel</b> Een opgeslagen zoekopdracht, met melding bij nieuwe vacatures</li>
+              <li><b>Meerdere profielen</b> Voor een andere regio, een andere functie of voor iemand anders</li>
+              <li><b>Geen account nodig</b> Je cv wordt pas gebruikt als jij solliciteert</li>
             </ul>
-            <Btn full kind="yellow" onClick={() => setStep('cv')}>Stel mijn zoekprofiel in</Btn>
-            <button className="skip" onClick={close}>Overslaan, ik begin direct</button>
+            <Btn full kind="yellow" onClick={() => { setShown(0); setStep('lezen') }}>Upload mijn cv</Btn>
+            <button className="skip" onClick={skip}>Overslaan, ik zoek zelf</button>
           </>
         )}
 
-        {step === 'cv' && (
+        {step === 'lezen' && (
           <>
-            <h2>Zal ik een voorzet doen?</h2>
-            <p className="lead">Upload je cv en wij stellen een zoekprofiel voor. Helemaal optioneel.</p>
-            {!cv && !reading && (
-              <button className="drop" onClick={upload}>
-                <Icon n="file" size={28} />
-                <b>Upload je cv</b>
-                <span>PDF of Word · demo: er wordt een voorbeeld-cv gelezen</span>
-              </button>
-            )}
-            {reading && (
-              <div className="drop busy">
-                <span className="spinner" />
-                <b>We lezen je cv…</b>
-                <span>Functie, regio en skills worden herkend</span>
-              </div>
-            )}
-            {cv && (
-              <div className="card cv-result">
-                <p className="kicker"><Icon n="spark" size={14} /> Uit je cv gehaald</p>
-                <h3>{cv.file}</h3>
-                <p className="muted">Klopt dit niet? Pas het op de volgende stap aan.</p>
-                <div className="chips">
-                  <Chip>{cv.functie}</Chip>
-                  <Chip>{cv.regio}</Chip>
-                  {cv.skills.map((s) => <Chip key={s}>{s}</Chip>)}
-                </div>
-              </div>
-            )}
-            {cv ? (
-              <Btn full kind="yellow" onClick={() => setStep('vragen')}>Ziet er goed uit</Btn>
-            ) : (
-              <Btn full kind="ghost" arrow={false} onClick={() => setStep('vragen')}>Liever geen cv, ik beantwoord 2 vragen</Btn>
-            )}
-            <button className="skip dark" onClick={close}>Overslaan, ik begin direct</button>
-          </>
-        )}
-
-        {step === 'vragen' && (
-          <>
-            <h2>Twee vragen, en je zoekprofiel staat</h2>
-            <label className="field">
-              <span>Welke functie zoek je? <em>(optioneel)</em></span>
-              <input value={functie} onChange={(e) => setFunctie(e.target.value)} placeholder="Bijvoorbeeld elektromonteur" list="functies" />
-              <datalist id="functies">{FUNCTIES.map((f) => <option key={f} value={f} />)}</datalist>
-            </label>
-            <label className="field">
-              <span>Waar zoek je?</span>
-              <select value={regio} onChange={(e) => setRegio(e.target.value)}>
-                {CITY_NAMES.map((c) => <option key={c}>{c}</option>)}
-              </select>
-            </label>
-            <div className="field">
-              <span>Hoe ver wil je reizen?</span>
-              <div className="chips">{DISTANCES.map((d) => <Chip key={d} active={afstand === d} onClick={() => setAfstand(d)}>{distLabel(d)}</Chip>)}</div>
+            <h2>We lezen je cv…</h2>
+            <p className="lead muted">Even kijken wat we kunnen herkennen. (Demo: er wordt een voorbeeld-cv gebruikt.)</p>
+            <div className="reading">
+              <p className="kicker"><Icon n="file" size={14} /> {cv.file}</p>
+              <ul>
+                {READ_STEPS(cv).map(([k, v], i) => (
+                  <li key={k} className={i < shown ? 'in' : ''}>
+                    <i><Icon n="check" size={12} /></i>
+                    <span><b>{k}</b>{v}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="muted small-note"><span className="spinner tiny" /> Zoekprofielen worden samengesteld…</p>
             </div>
-            <label className="field">
-              <span>Naam van je zoekprofiel <em>(optioneel)</em></span>
-              <input value={naam} onChange={(e) => setNaam(e.target.value)} placeholder={autoName({ ...emptyFilters(), functie: functie.trim(), regio })} maxLength={40} />
-            </label>
-            <Btn full kind="yellow" onClick={finish}>Laat me vacatures zien</Btn>
-            <button className="skip dark" onClick={close}>Overslaan, ik begin direct</button>
+            <button className="skip dark" onClick={skip}>Overslaan, ik zoek zelf</button>
+          </>
+        )}
+
+        {step === 'voorstel' && (
+          <>
+            <h2>Dit stellen we voor</h2>
+            <p className="lead muted">Vink aan welke zoekprofielen je wilt bewaren. Je kunt ze later altijd aanpassen.</p>
+            <ul className="suggest">
+              {items.map((it) => {
+                const count = search(it.prefs).length
+                return (
+                  <li key={it.id}>
+                    <label className={`sg${it.on ? ' on' : ''}`}>
+                      <input type="checkbox" checked={it.on} onChange={() => setItems(items.map((x) => (x.id === it.id ? { ...x, on: !x.on } : x)))} />
+                      <i className="box"><Icon n="check" size={14} /></i>
+                      <span className="sg-main">
+                        <b>{it.name}</b>
+                        <small className="why"><Icon n="spark" size={12} /> {it.reason}</small>
+                        <span className="chips small">
+                          {filterChips(it.prefs).map((c) => <Chip key={c.key}>{c.key === 'regio' ? `${it.prefs.regio} · ${distLabel(it.prefs.afstand)}` : c.label}</Chip>)}
+                          <Chip>{count} vacatures</Chip>
+                        </span>
+                      </span>
+                    </label>
+                  </li>
+                )
+              })}
+            </ul>
+            <Btn full kind="yellow" disabled={chosen.length === 0} onClick={save}>{chosen.length === 0 ? 'Kies minstens één zoekprofiel' : `Bewaar ${chosen.length} ${chosen.length === 1 ? 'zoekprofiel' : 'zoekprofielen'}`}</Btn>
+            <button className="skip dark" onClick={skip}>Overslaan, ik zoek zelf</button>
           </>
         )}
       </div>
