@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { CITY_NAMES, DISTANCES, FUNCTIES, type Filters, SECTORS, autoName, distLabel, emptyFilters, filterChips, search } from '../data'
+import { go } from '../router'
 import { type SearchProfile, actions, useStore } from '../store'
 import { Btn, Chip, Icon, Sheet, Switch, toast } from '../ui'
 import { ProfileBuilder } from './ProfileBuilder'
@@ -78,7 +79,7 @@ export function FilterSheet({ open, onClose, value, onChange }: { open: boolean;
 }
 
 /** Eén plek om een zoekprofiel te maken of aan te passen: naam, filters, meldingen en scouting. */
-export function ProfileEditor({ open, onClose, profile, initial }: { open: boolean; onClose: () => void; profile?: SearchProfile | null; initial?: Filters }) {
+export function ProfileEditor({ open, onClose, profile, initial, onSaved }: { open: boolean; onClose: () => void; profile?: SearchProfile | null; initial?: Filters; onSaved?: () => void }) {
   const st = useStore()
   const base = profile?.prefs ?? initial ?? emptyFilters()
   const [name, setName] = useState(profile?.name ?? '')
@@ -100,15 +101,16 @@ export function ProfileEditor({ open, onClose, profile, initial }: { open: boole
       const id = actions.addSearchProfile(finalName, prefs)
       actions.patchSearchProfile(id, { notify, scout })
     }
-    toast(editing ? 'Zoekprofiel opgeslagen' : `Zoekprofiel "${finalName}" aangemaakt`)
+    toast(editing ? 'Zoekprofiel opgeslagen' : `Zoekprofiel "${finalName}" opgeslagen`, editing ? undefined : { label: 'Bekijk in Ontdek', run: () => go('/feed') })
+    onSaved?.()
     onClose()
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={editing ? 'Zoekprofiel bewerken' : 'Nieuw zoekprofiel'}
+    <Sheet open={open} onClose={onClose} title={editing ? 'Zoekprofiel beheren' : initial && JSON.stringify(initial) !== JSON.stringify(emptyFilters()) ? 'Sla op als zoekprofiel' : 'Nieuw zoekprofiel'}
       footer={<>
         {editing && st.profiles.length > 1 ? <button className="link danger" onClick={() => { actions.deleteSearchProfile(profile!.id); toast('Zoekprofiel verwijderd'); onClose() }}>Verwijderen</button> : <span />}
-        <Btn kind="yellow" onClick={save}>{editing ? 'Opslaan' : 'Zoekprofiel aanmaken'}</Btn>
+        <Btn kind="yellow" onClick={save}>{editing ? 'Opslaan' : 'Zoekprofiel opslaan'}</Btn>
       </>}>
       <label className="field">
         <span>Naam van dit zoekprofiel</span>

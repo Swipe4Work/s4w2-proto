@@ -4,7 +4,7 @@ import logo from './assets/logo.svg'
 import { actions, delivered, unreadCount, useNow, useStore } from './store'
 import { VACANCIES, vacancyById } from './data'
 import { Icon, Sheet, ToastHost, toast, useBool } from './ui'
-import { Onboarding } from './screens/Onboarding'
+import { Welcome } from './screens/Onboarding'
 import { Feed } from './screens/Feed'
 import { Search } from './screens/Search'
 import { Compare, Saved } from './screens/Saved'
@@ -22,14 +22,13 @@ const TABS = [
 ]
 
 function DemoSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const st = useStore()
   const run = (fn: () => void) => () => { onClose(); fn() }
   const firstId = VACANCIES.find((v) => v.title === 'Elektromonteur')!.id
   return (
     <Sheet open={open} onClose={onClose} title="Demo-opties">
       <p className="muted">Het prototype is volledig gesimuleerd. Gebruik dit menu om snel scenario's te bekijken.</p>
       <div className="demo-list">
-        <button onClick={run(() => { if (!st.onboarded) actions.completeOnboarding({ functie: 'Elektromonteur', regio: 'Groningen', afstand: 25 }, null); go('/vacature/' + firstId + '?bron=google') })}>
+        <button onClick={run(() => go('/vacature/' + firstId + '?bron=google'))}>
           <b>Binnenkomst via Google</b><small>Direct op een vacature, zonder onboarding of account</small>
         </button>
         <button onClick={run(() => go('/zoeken?functie=Elektromonteur&regio=Groningen&afstand=25&bron=ad'))}>
@@ -41,8 +40,11 @@ function DemoSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
         <button onClick={run(() => toast(actions.employerPing() ? 'Werkgever stuurt een bericht…' : 'Solliciteer eerst op een vacature'))}>
           <b>Werkgever stuurt een los bericht</b><small>Naar je nieuwste sollicitatie</small>
         </button>
+        <button onClick={run(() => { actions.showWelcome(); go('/feed') })}>
+          <b>Toon welkomstvenster opnieuw</b><small>De korte onboarding over de feed</small>
+        </button>
         <button className="danger" onClick={run(() => actions.reset())}>
-          <b>Alles resetten</b><small>Terug naar het begin van de onboarding</small>
+          <b>Alles resetten</b><small>Wis alle demo-data en begin opnieuw</small>
         </button>
       </div>
     </Sheet>
@@ -68,18 +70,16 @@ export default function App() {
     prev.current = total
   }, [total]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Startroute
+  // Startroute: direct de app in
   useEffect(() => {
-    if (!root) go(st.onboarded ? '/feed' : '/onboarding', true)
-    else if (!st.onboarded && !['onboarding', 'vacature', 'zoeken', 'solliciteren', 'berichten'].includes(root)) go('/onboarding', true)
-  }, [root, st.onboarded])
+    if (!root || root === 'onboarding') go('/feed', true)
+  }, [root])
 
-  const bare = ['onboarding', 'vacature', 'solliciteren', ''].includes(root)
+  const bare = ['vacature', 'solliciteren', ''].includes(root)
   const hideNav = bare || route.segs.length > 1 || root === 'vergelijk'
 
   let screen
   switch (root) {
-    case 'onboarding': screen = <Onboarding />; break
     case 'feed': screen = <Feed route={route} />; break
     case 'zoeken': screen = <Search key={['functie', 'regio', 'afstand', 'bron'].map((k) => route.q.get(k)).join('|')} route={route} />; break
     case 'bewaard': screen = <Saved />; break
@@ -94,7 +94,7 @@ export default function App() {
   const tabsHidden = hideNav
   return (
     <div className={`app root-${root || 'home'}${tabsHidden ? ' no-tabs' : ''}`}>
-      {root !== 'onboarding' && (
+      {(
         <header className="site-head">
           <a className="site-logo" href={href('/feed')} aria-label="Swipe4Work, naar Ontdek"><img src={logo} alt="Swipe4Work" /></a>
           <nav aria-label="Hoofdmenu">
@@ -124,6 +124,7 @@ export default function App() {
         </nav>
       )}
       <button className="demo-fab" aria-label="Demo-opties" onClick={openDemo}><Icon n="gear" size={16} /> Demo</button>
+      {root === 'feed' && !st.welcomeSeen && <Welcome />}
       <ToastHost />
       <DemoSheet open={demo} onClose={closeDemo} />
     </div>

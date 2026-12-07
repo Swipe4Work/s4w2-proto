@@ -7,7 +7,7 @@ import { Btn, Icon, Meta, VacancyArt, toast } from '../ui'
 export function Detail({ vid, route, embedded }: { vid: string; route: Route; embedded?: boolean }) {
   const st = useStore()
   const v = vacancyById(vid)
-  useEffect(() => { if (embedded) document.querySelector('.split-detail')?.scrollTo(0, 0) }, [vid, embedded])
+  useEffect(() => { if (embedded) document.querySelector('.drawer-scroll')?.scrollTo(0, 0) }, [vid, embedded])
   if (!v) return <div className="pad"><p>Vacature niet gevonden.</p><Btn to="/feed">Terug</Btn></div>
 
   const d = describe(v)
@@ -88,6 +88,38 @@ export function Detail({ vid, route, embedded }: { vid: string; route: Route; em
         <button className="icon-btn big" aria-label="Delen" onClick={share}><Icon n="share" /></button>
         {app ? <Btn full kind="ghost" to={`/berichten/${app.id}`}>Gesolliciteerd · bekijk berichten</Btn> : <Btn full kind="yellow" onClick={() => go('/solliciteren/' + v.id)}>Solliciteer</Btn>}
       </div>
+    </div>
+  )
+}
+
+export function DetailDrawer({ vid, ids, route, onNav, onClose }: { vid: string; ids: string[]; route: Route; onNav: (id: string) => void; onClose: () => void }) {
+  const i = ids.indexOf(vid)
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName)) return
+      if (e.key === 'Escape') onClose()
+      if (e.key === 'ArrowRight' && ids[i + 1]) onNav(ids[i + 1])
+      if (e.key === 'ArrowLeft' && i > 0) onNav(ids[i - 1])
+    }
+    window.addEventListener('keydown', k)
+    return () => window.removeEventListener('keydown', k)
+  }, [i, ids, onNav, onClose])
+  return (
+    <div className="drawer-wrap" onClick={onClose}>
+      <aside className="drawer" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Vacature">
+        <div className="drawer-bar">
+          <button className="icon-btn" aria-label="Sluiten" onClick={onClose}><Icon n="x" /></button>
+          {i >= 0 && (
+            <div className="drawer-nav">
+              <span className="muted">{i + 1} van {ids.length}</span>
+              <button className="icon-btn" aria-label="Vorige vacature" disabled={i === 0} onClick={() => onNav(ids[i - 1])}><Icon n="back" /></button>
+              <button className="icon-btn flip" aria-label="Volgende vacature" disabled={i === ids.length - 1} onClick={() => onNav(ids[i + 1])}><Icon n="back" /></button>
+            </div>
+          )}
+        </div>
+        <div className="drawer-scroll"><Detail key={vid} vid={vid} route={route} embedded /></div>
+      </aside>
     </div>
   )
 }

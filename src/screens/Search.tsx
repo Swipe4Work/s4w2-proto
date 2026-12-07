@@ -1,18 +1,20 @@
 import { useMemo, useState } from 'react'
 import { type Filters, FUNCTIES, emptyFilters, filterChips, search } from '../data'
 import { type Route, go } from '../router'
+import { actions, useStore } from '../store'
 import { Btn, Icon, TopBar, VacancyCard, useDesktop } from '../ui'
-import { Detail } from './Detail'
+import { DetailDrawer } from './Detail'
 import { ChipsRow, FilterSheet, ProfileEditor } from './Filters'
 
 export function Search({ route }: { route: Route }) {
+  const st = useStore()
   const desktop = useDesktop()
-  const [f, setF] = useState<Filters>({
-    ...emptyFilters(),
-    functie: route.q.get('functie') ?? '',
-    regio: route.q.get('regio') ?? '',
-    afstand: Number(route.q.get('afstand')) || 50,
-  })
+  const fromUrl = ['functie', 'regio', 'afstand'].some((k) => route.q.has(k))
+  const [f, setF] = useState<Filters>(() =>
+    fromUrl
+      ? { ...emptyFilters(), functie: route.q.get('functie') ?? '', regio: route.q.get('regio') ?? '', afstand: Number(route.q.get('afstand')) || 50 }
+      : st.drafts.__search ?? emptyFilters(),
+  )
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [shown, setShown] = useState(20)
@@ -20,18 +22,24 @@ export function Search({ route }: { route: Route }) {
   const results = useMemo(() => search(f), [f])
   const chips = filterChips(f)
   const n = chips.filter((c) => c.key !== 'functie').length
-  const selectedId = desktop ? route.q.get('v') ?? results[0]?.v.id : undefined
+  const selectedId = desktop ? route.q.get('v') : null
   const open = (id: string) => {
     if (!desktop) return go('/vacature/' + id)
     const q = new URLSearchParams(route.q)
+    const had = q.has('v')
     q.set('v', id)
-    go(`/zoeken?${q}`, true)
+    go(`/zoeken?${q}`, had)
   }
-  const change = (next: Filters) => { setF(next); setShown(20) }
+  const close = () => {
+    const q = new URLSearchParams(route.q)
+    q.delete('v')
+    go(`/zoeken${q.toString() ? '?' + q : ''}`, true)
+  }
+  const change = (next: Filters) => { setF(next); setShown(20); actions.setDraft('__search', next) }
 
   return (
-    <div className="split">
-      <section className="split-list">
+    <div className="browse">
+      <section className="browse-main">
         <TopBar title="Zoeken" />
         <div className="list-pad">
           {route.q.get('bron') === 'ad' && (
@@ -54,14 +62,9 @@ export function Search({ route }: { route: Route }) {
           </div>
           <ChipsRow value={f} onChange={change} />
 
-          <button className="save-search" onClick={() => setSaving(true)}>
-            <Icon n="bell" size={16} />
-            <span><b>Bewaar als zoekprofiel</b><small>Krijg een melding bij nieuwe vacatures. Zelf zoeken verandert je zoekprofielen niet.</small></span>
-            <Icon n="arrow" size={16} />
-          </button>
         </div>
 
-        <div className="list list-pad">
+        <div className="list list-pad results-grid">
           {results.slice(0, shown).map(({ v }) => <VacancyCard key={v.id} v={v} regio={f.regio} compact onOpen={open} selected={v.id === selectedId} />)}
           {results.length > shown && <Btn kind="ghost" onClick={() => setShown(shown + 20)}>Toon meer ({results.length - shown})</Btn>}
           {results.length === 0 && (
@@ -73,13 +76,15 @@ export function Search({ route }: { route: Route }) {
             </div>
           )}
         </div>
+        {chips.length > 0 && (
+          <div className="save-bar">
+            <span><b>Blij met dit resultaat?</b> Bewaar het als zoekprofiel en krijg een melding bij nieuwe vacatures.</span>
+            <button className="btn-mini" onClick={() => setSaving(true)}>Sla op als zoekprofiel</button>
+          </div>
+        )}
       </section>
 
-      {desktop && (
-        <section className="split-detail">
-          {selectedId ? <Detail key={selectedId} vid={selectedId} route={route} embedded /> : <div className="split-empty">Geen vacature geselecteerd</div>}
-        </section>
-      )}
+      {desktop && selectedId && <DetailDrawer vid={selectedId} ids={results.map((x) => x.v.id)} route={route} onNav={open} onClose={close} />}
 
       <FilterSheet open={filtersOpen} onClose={() => setFiltersOpen(false)} value={f} onChange={change} />
       {saving && <ProfileEditor open onClose={() => setSaving(false)} initial={f} />}

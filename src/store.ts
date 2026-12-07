@@ -45,25 +45,39 @@ export type State = {
   saved: string[]
   apps: Application[]
   hintSeen: boolean
+  welcomeSeen: boolean
+  /** Tijdelijke (nog niet opgeslagen) filters per zoekprofiel; sleutel '__search' is de zoekpagina. */
+  drafts: Record<string, Filters>
 }
 
 const KEY = 's4w2-proto-v2'
 
 const emptyProfile = (): Profile => ({ created: false, name: '', email: '', skills: [], cv: null })
+const defaultProfile = (): SearchProfile => ({ id: 'default', name: 'Alle vacatures', prefs: { ...emptyFilters(), afstand: 999 }, notify: false, scout: false })
 const initial = (): State => ({
-  onboarded: false,
-  profiles: [],
-  activeProfileId: '',
+  onboarded: true,
+  profiles: [defaultProfile()],
+  activeProfileId: 'default',
   profile: emptyProfile(),
   saved: [],
   apps: [],
   hintSeen: false,
+  welcomeSeen: false,
+  drafts: {},
 })
 
 function load(): State {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return { ...initial(), ...JSON.parse(raw) }
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      const merged: State = { ...initial(), ...parsed }
+      if (parsed.welcomeSeen === undefined) merged.welcomeSeen = !!parsed.onboarded // bestaande gebruikers zien het welkomstvenster niet opnieuw
+      if (!merged.profiles.length) { merged.profiles = [defaultProfile()]; merged.activeProfileId = 'default' }
+      merged.onboarded = true
+      merged.drafts = {}
+      return merged
+    }
   } catch {
     /* negeren */
   }
@@ -75,7 +89,7 @@ const listeners = new Set<() => void>()
 function set(next: State) {
   state = next
   try {
-    localStorage.setItem(KEY, JSON.stringify(state))
+    localStorage.setItem(KEY, JSON.stringify({ ...state, drafts: {} }))
   } catch {
     /* negeren */
   }
@@ -125,7 +139,25 @@ export const actions = {
   completeOnboarding(prefs: Partial<Filters>, cv: Cv | null, name?: string) {
     const f = withDefaults(prefs)
     const p: SearchProfile = { id: id(), name: name?.trim() || autoName(f), prefs: f, notify: true, scout: false }
-    update((s) => ({ ...s, onboarded: true, profiles: [p], activeProfileId: p.id, profile: { ...s.profile, cv, skills: cv ? cv.skills : s.profile.skills } }))
+    update((s) => {
+      const onlyDefault = s.profiles.length === 1 && s.profiles[0].id === 'default'
+      return { ...s, welcomeSeen: true, profiles: onlyDefault ? [p] : [...s.profiles, p], activeProfileId: p.id, profile: { ...s.profile, cv, skills: cv ? cv.skills : s.profile.skills } }
+    })
+  },
+  setDraft(key: string, f: Filters | null) {
+    update((s) => {
+      const drafts = { ...s.drafts }
+      const base = key === '__search' ? null : s.profiles.find((p) => p.id === key)?.prefs
+      if (!f || (base && JSON.stringify(base) === JSON.stringify(f))) delete drafts[key]
+      else drafts[key] = f
+      return { ...s, drafts }
+    })
+  },
+  dismissWelcome() {
+    update((s) => ({ ...s, welcomeSeen: true }))
+  },
+  showWelcome() {
+    update((s) => ({ ...s, welcomeSeen: false }))
   },
   toggleSave(vid: string) {
     update((s) => ({ ...s, saved: s.saved.includes(vid) ? s.saved.filter((x) => x !== vid) : [vid, ...s.saved] }))
@@ -139,7 +171,11 @@ export const actions = {
     return p.id
   },
   patchSearchProfile(pid: string, patch: Partial<SearchProfile>) {
-    update((s) => ({ ...s, profiles: s.profiles.map((p) => (p.id === pid ? { ...p, ...patch } : p)) }))
+    update((s) => {
+      const drafts = { ...s.drafts }
+      if (patch.prefs) delete drafts[pid]
+      return { ...s, drafts, profiles: s.profiles.map((p) => (p.id === pid ? { ...p, ...patch } : p)) }
+    })
   },
   deleteSearchProfile(pid: string) {
     update((s) => {
@@ -243,7 +279,7 @@ export const actions = {
   reset() {
     localStorage.removeItem(KEY)
     set(initial())
-    window.location.hash = '/'
+    window.location.hash = '/feed'
   },
 }
 
