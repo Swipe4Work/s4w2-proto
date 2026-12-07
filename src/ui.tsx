@@ -182,6 +182,29 @@ export function Sheet({ open, onClose, title, children, footer }: { open: boolea
   )
 }
 
+export function Modal({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  useEffect(() => {
+    if (!open) return
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.stopImmediatePropagation(); onClose() }
+    }
+    window.addEventListener('keydown', k, true) // vóór onderliggende overlays
+    return () => window.removeEventListener('keydown', k, true)
+  }, [open, onClose])
+  if (!open) return null
+  return (
+    <div className="modal-wrap" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={title}>
+        <div className="modal-head">
+          <h2>{title}</h2>
+          <button className="icon-btn" aria-label="Sluiten" onClick={onClose}><Icon n="x" /></button>
+        </div>
+        <div className="modal-body">{children}</div>
+      </div>
+    </div>
+  )
+}
+
 const mq = typeof window !== 'undefined' ? window.matchMedia('(min-width: 1000px)') : null
 export function useDesktop() {
   return useSyncExternalStore(

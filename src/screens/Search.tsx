@@ -61,6 +61,12 @@ export function Search({ route }: { route: Route }) {
             <span className="muted count">{results.length} {results.length === 1 ? 'vacature' : 'vacatures'}</span>
           </div>
           <ChipsRow value={f} onChange={change} />
+          {chips.length > 0 && (
+            <p className="inline-save">
+              <span>Blij met dit resultaat?</span>
+              <button className="link strong" onClick={() => setSaving(true)}>Sla op als zoekprofiel</button>
+            </p>
+          )}
 
         </div>
 
@@ -76,12 +82,6 @@ export function Search({ route }: { route: Route }) {
             </div>
           )}
         </div>
-        {chips.length > 0 && (
-          <div className="save-bar">
-            <span><b>Blij met dit resultaat?</b> Bewaar het als zoekprofiel en krijg een melding bij nieuwe vacatures.</span>
-            <button className="btn-mini" onClick={() => setSaving(true)}>Sla op als zoekprofiel</button>
-          </div>
-        )}
       </section>
 
       {desktop && selectedId && <DetailDrawer vid={selectedId} ids={results.map((x) => x.v.id)} route={route} onNav={open} onClose={close} />}

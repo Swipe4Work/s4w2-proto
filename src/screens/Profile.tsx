@@ -4,10 +4,11 @@ import { go } from '../router'
 import { type SearchProfile, actions, useStore } from '../store'
 import { Btn, Chip, Icon, Switch, TopBar, toast } from '../ui'
 import { ProfileEditor } from './Filters'
-import { ProfileBuilder } from './ProfileBuilder'
+import { AccountModal } from './ProfileBuilder'
 
 function ProfileCard({ sp, active, onEdit }: { sp: SearchProfile; active: boolean; onEdit: () => void }) {
   const st = useStore()
+  const [building, setBuilding] = useState(false)
   const chips = filterChips(sp.prefs)
   const count = search(sp.prefs).length
   return (
@@ -27,12 +28,13 @@ function ProfileCard({ sp, active, onEdit }: { sp: SearchProfile; active: boolea
       <div className="sp-row">
         <span><Icon n="eye" size={16} /> Laat werkgevers mij scouten</span>
         <Switch on={sp.scout} label={`Scouting voor ${sp.name}`} onChange={(v) => {
-          if (v && !st.profile.created) { onEdit(); toast('Maak eerst je profiel compleet om gescout te worden'); return }
+          if (v && !st.profile.created) { setBuilding(true); return }
           actions.patchSearchProfile(sp.id, { scout: v })
           toast(v ? 'Werkgevers kunnen je nu (anoniem) vinden voor dit zoekprofiel' : 'Scouting uit voor dit zoekprofiel')
         }} />
       </div>
       {!active && <Btn kind="ghost" small arrow={false} onClick={() => { actions.setActive(sp.id); go('/feed') }}>Bekijk vacatures</Btn>}
+      <AccountModal open={building} onClose={() => setBuilding(false)} onDone={() => { actions.patchSearchProfile(sp.id, { scout: true }); toast('Werkgevers kunnen je nu (anoniem) vinden voor dit zoekprofiel') }} title="Eerst even je profiel" intro="Om gescout te kunnen worden hebben we je profiel nodig. Je naam blijft verborgen voor werkgevers tot jij reageert." cta="Profiel opslaan en scouting aan" />
     </article>
   )
 }
@@ -56,7 +58,7 @@ export function ProfileScreen() {
 
         <h2 className="section-h">Mijn gegevens</h2>
         <section className="card">
-          {p.created && !editAccount ? (
+          {p.created ? (
             <>
               <div className="me-row">
                 <span className="avatar big">{p.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>
@@ -65,8 +67,6 @@ export function ProfileScreen() {
               <div className="chips">{p.skills.map((s) => <Chip key={s}>{s}</Chip>)}</div>
               <Btn kind="ghost" arrow={false} small onClick={() => setEditAccount(true)}>Gegevens aanpassen</Btn>
             </>
-          ) : editAccount || p.created ? (
-            <ProfileBuilder cta="Opslaan" onDone={() => { setEditAccount(false); toast('Profiel opgeslagen') }} />
           ) : (
             <>
               <h3>Je hebt nog geen profiel</h3>
@@ -74,9 +74,10 @@ export function ProfileScreen() {
               <Btn kind="yellow" small onClick={() => setEditAccount(true)}>Nu alvast aanmaken</Btn>
             </>
           )}
-          {!p.created && editAccount && <ProfileBuilder cta="Profiel opslaan" onDone={() => { setEditAccount(false); toast('Profiel opgeslagen') }} />}
         </section>
       </div>
+
+      <AccountModal open={editAccount} onClose={() => setEditAccount(false)} onDone={() => toast('Profiel opgeslagen')} title={p.created ? 'Mijn gegevens' : 'Maak je profiel aan'} intro={p.created ? undefined : 'Je naam en e-mailadres zijn voor werkgevers pas zichtbaar als je solliciteert.'} cta={p.created ? 'Opslaan' : 'Profiel opslaan'} />
 
       {editor && <ProfileEditor key={editor} open onClose={() => setEditor(null)} profile={editor === 'new' ? null : st.profiles.find((x) => x.id === editor)} initial={emptyFilters()} />}
     </>

@@ -76,6 +76,8 @@ function load(): State {
       if (!merged.profiles.length) { merged.profiles = [defaultProfile()]; merged.activeProfileId = 'default' }
       merged.onboarded = true
       merged.drafts = {}
+      // sectorfilter bestaat niet meer: oude opgeslagen filters opschonen
+      merged.profiles = merged.profiles.map((p) => { const { sectors: _s, ...prefs } = p.prefs as Filters & { sectors?: number[] }; void _s; return { ...p, prefs } })
       return merged
     }
   } catch {

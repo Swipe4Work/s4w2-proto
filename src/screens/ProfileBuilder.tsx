@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { suggestSkills } from '../data'
 import { actions, useStore } from '../store'
-import { Btn, Chip, Icon } from '../ui'
+import { Btn, Chip, Icon, Modal } from '../ui'
 import { DEMO_CV } from './Onboarding'
 
 /** Profiel aanmaken "wanneer het pas echt nodig is": naam, e-mail en skills. */
@@ -73,5 +73,15 @@ export function ProfileBuilder({ onDone, cta }: { onDone: () => void; cta: strin
       <Btn full kind="yellow" disabled={!valid} onClick={save}>{cta}</Btn>
       {!valid && <p className="muted small-note center">Vul je naam en een geldig e-mailadres in om verder te gaan.</p>}
     </div>
+  )
+}
+
+/** Popup om je profiel aan te maken of aan te passen. */
+export function AccountModal({ open, onClose, onDone, title = 'Maak je profiel aan', intro, cta = 'Profiel opslaan' }: { open: boolean; onClose: () => void; onDone: () => void; title?: string; intro?: string; cta?: string }) {
+  return (
+    <Modal open={open} onClose={onClose} title={title}>
+      {intro && <p className="muted small-note">{intro}</p>}
+      <ProfileBuilder cta={cta} onDone={() => { onDone(); onClose() }} />
+    </Modal>
   )
 }

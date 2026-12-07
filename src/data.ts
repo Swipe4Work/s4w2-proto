@@ -261,9 +261,9 @@ export function describe(v: Vacancy) {
 
 // Zoeken ----------------------------------------------------------------
 
-export type Filters = { functie: string; regio: string; afstand: number; sectors: number[]; minSalary: number; minHours: number }
+export type Filters = { functie: string; regio: string; afstand: number; minSalary: number; minHours: number }
 export type Prefs = Filters
-export const emptyFilters = (): Filters => ({ functie: '', regio: '', afstand: 50, sectors: [], minSalary: 0, minHours: 0 })
+export const emptyFilters = (): Filters => ({ functie: '', regio: '', afstand: 50, minSalary: 0, minHours: 0 })
 export const withDefaults = (f: Partial<Filters>): Filters => ({ ...emptyFilters(), ...f })
 
 const stem = (w: string) => w.toLowerCase().replace(/[^a-z0-9à-ÿ ]/gi, '').slice(0, 5)
@@ -282,7 +282,6 @@ export function distanceTo(v: Vacancy, regio: string) {
 export function search(f: Filters) {
   return VACANCIES.map((v) => ({ v, d: distanceTo(v, f.regio) }))
     .filter(({ v, d }) => matchesFunctie(v, f.functie) && (d === null || d <= f.afstand))
-    .filter(({ v }) => !f.sectors.length || f.sectors.includes(v.sector))
     .filter(({ v }) => !f.minSalary || v.salMax >= f.minSalary)
     .filter(({ v }) => !f.minHours || v.hMax >= f.minHours)
     .sort((a, b) => (a.d ?? 0) - (b.d ?? 0) || a.v.daysAgo - b.v.daysAgo)
@@ -293,7 +292,6 @@ export function filterChips(f: Filters): FilterChip[] {
   const out: FilterChip[] = []
   if (f.functie.trim()) out.push({ key: 'functie', label: f.functie.trim(), clear: { functie: '' } })
   if (f.regio) out.push({ key: 'regio', label: `${f.regio} · ${distLabel(f.afstand)}`, clear: { regio: '' } })
-  f.sectors.forEach((i) => out.push({ key: 'sec' + i, label: `${SECTORS[i].emoji} ${SECTORS[i].short}`, clear: { sectors: f.sectors.filter((x) => x !== i) } }))
   if (f.minSalary) out.push({ key: 'sal', label: `Vanaf €${f.minSalary.toLocaleString('nl-NL')}`, clear: { minSalary: 0 } })
   if (f.minHours) out.push({ key: 'uren', label: `Minimaal ${f.minHours} uur`, clear: { minHours: 0 } })
   return out

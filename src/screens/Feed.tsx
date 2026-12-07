@@ -132,20 +132,17 @@ export function Feed({ route }: { route: Route }) {
             <span className="muted count">{list.length} vacatures</span>
           </div>
           {active && <ChipsRow value={prefs} onChange={setPrefs} />}
+          {dirty && active && (
+            <p className="inline-save" role="status">
+              <span>Niet opgeslagen in je zoekprofiel</span>
+              <button className="link" onClick={() => actions.setDraft(active.id, null)}>Terugzetten</button>
+              {active.id !== 'default' && <button className="link" onClick={saveInto}>Opslaan in “{active.name}”</button>}
+              <button className="link strong" onClick={() => setEditing('new')}>Sla op als zoekprofiel</button>
+            </p>
+          )}
           {filterChips(prefs).length === 0 && <p className="muted small-note">Dit zoekprofiel toont alle vacatures. Gebruik de filters om te zoeken, en sla het op als je blij bent met het resultaat.</p>}
           {!st.hintSeen && list.length > 0 && <p className="hint"><Icon n="arrow" size={14} /> {desktop ? 'Klik op een vacature voor details, of op het bookmark-icoon om te bewaren. In de details bladder je met de pijltjestoetsen.' : 'Swipe een vacature naar rechts om hem te bewaren. Niet interessant? Scroll gewoon door.'}</p>}
         </div>
-
-        {dirty && active && (
-          <div className="dirty-bar" role="status">
-            <span><b>Je filters zijn aangepast.</b> Je zoekprofiel zelf is nog niet gewijzigd.</span>
-            <div className="dirty-actions">
-              <button className="link" onClick={() => actions.setDraft(active.id, null)}>Terugzetten</button>
-              {active.id !== 'default' && <button className="btn-mini ghost" onClick={saveInto}>Opslaan in “{active.name}”</button>}
-              <button className="btn-mini" onClick={() => setEditing('new')}>Sla op als zoekprofiel</button>
-            </div>
-          </div>
-        )}
 
         <div className="feed-list">
           {list.slice(0, shown).map(({ v }, i) => <SwipeCard key={v.id} v={v} regio={prefs.regio} onSaved={saved} onOpen={open} selected={v.id === selectedId} nudge={!desktop && !st.hintSeen && i === 0} />)}

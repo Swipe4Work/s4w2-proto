@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import { CITY_NAMES, DISTANCES, FUNCTIES, type Filters, SECTORS, autoName, distLabel, emptyFilters, filterChips, search } from '../data'
+import { CITY_NAMES, DISTANCES, FUNCTIES, type Filters, autoName, distLabel, emptyFilters, filterChips, search } from '../data'
 import { go } from '../router'
 import { type SearchProfile, actions, useStore } from '../store'
 import { Btn, Chip, Icon, Sheet, Switch, toast } from '../ui'
-import { ProfileBuilder } from './ProfileBuilder'
+import { AccountModal } from './ProfileBuilder'
 
 /** Dé filters: gebruikt door zoeken én door zoekprofielen. */
 export function FilterForm({ value, onChange }: { value: Filters; onChange: (f: Filters) => void }) {
@@ -28,14 +28,6 @@ export function FilterForm({ value, onChange }: { value: Filters; onChange: (f: 
           <div className="chips">{DISTANCES.map((d) => <Chip key={d} active={value.afstand === d} onClick={() => set({ afstand: d })}>{distLabel(d)}</Chip>)}</div>
         </div>
       )}
-      <div className="field">
-        <span>Sector</span>
-        <div className="chips">
-          {SECTORS.map((s, i) => (
-            <Chip key={s.id} active={value.sectors.includes(i)} onClick={() => set({ sectors: value.sectors.includes(i) ? value.sectors.filter((x) => x !== i) : [...value.sectors, i] })}>{s.emoji} {s.short}</Chip>
-          ))}
-        </div>
-      </div>
       <div className="field">
         <span>Minimaal salaris: <b>{value.minSalary ? `€${value.minSalary.toLocaleString('nl-NL')}` : 'maakt niet uit'}</b></span>
         <input type="range" min={0} max={5000} step={250} value={value.minSalary} onChange={(e) => set({ minSalary: Number(e.target.value) })} />
@@ -130,13 +122,7 @@ export function ProfileEditor({ open, onClose, profile, initial, onSaved }: { op
         <span><b>Laat werkgevers mij scouten</b><small className="muted block">Werkgevers met een vacature die hierbij past zien jou anoniem en kunnen een seintje sturen.</small></span>
         <Switch on={scout} onChange={toggleScout} label="Scouting" />
       </div>
-      {building && (
-        <div className="card">
-          <h3>Eerst je profiel</h3>
-          <p className="muted small-note">Om gescout te kunnen worden hebben we je profiel nodig. Je naam blijft verborgen voor werkgevers tot jij reageert.</p>
-          <ProfileBuilder cta="Profiel opslaan en scouting aan" onDone={() => { setBuilding(false); setScout(true) }} />
-        </div>
-      )}
+      <AccountModal open={building} onClose={() => setBuilding(false)} onDone={() => setScout(true)} title="Eerst even je profiel" intro="Om gescout te kunnen worden hebben we je profiel nodig. Je naam blijft verborgen voor werkgevers tot jij reageert." cta="Profiel opslaan en scouting aan" />
     </Sheet>
   )
 }
