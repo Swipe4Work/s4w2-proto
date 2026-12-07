@@ -86,11 +86,13 @@ export function TopBar({ title, back, right }: { title?: ReactNode; back?: strin
   )
 }
 
+const initials = (name: string) => name.replace(/[^\p{L}\p{N} ]/gu, '').split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
+
 export function VacancyArt({ v, tall }: { v: Vacancy; tall?: boolean }) {
   const s = sectorOf(v)
   return (
-    <div className={`art${tall ? ' tall' : ''}`} style={{ background: s.bg, color: s.fg }}>
-      <span className="art-emoji">{s.emoji}</span>
+    <div className={`art${tall ? ' tall' : ''}`} style={{ '--sec': s.bg, '--secfg': s.fg } as React.CSSProperties}>
+      <span className="logo-tile" aria-hidden="true">{initials(v.company)}</span>
       <span className="art-tag">{s.short}</span>
     </div>
   )

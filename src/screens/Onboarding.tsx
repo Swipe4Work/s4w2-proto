@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import logo from '../assets/logo.svg'
 import { type Filters, distLabel, filterChips, search, withDefaults } from '../data'
 import { go } from '../router'
-import { type Cv, actions } from '../store'
+import { type Cv, actions, useStore } from '../store'
 import { Btn, Chip, Icon } from '../ui'
+import { AuthForm } from './ProfileBuilder'
 
 export const DEMO_CV: Cv = {
   file: 'cv-sam-jansen.pdf',
@@ -49,7 +50,8 @@ const READ_STEPS = (cv: Cv) => [
 
 /** Korte onboarding die over de app heen verschijnt en altijd weggeklikt kan worden. */
 export function Welcome() {
-  const [step, setStep] = useState<'intro' | 'lezen' | 'voorstel'>('intro')
+  const [step, setStep] = useState<'intro' | 'account' | 'lezen' | 'voorstel'>('intro')
+  const loggedIn = useStore().profile.created
   const [shown, setShown] = useState(0)
   const [items, setItems] = useState<Suggestion[]>([])
   const cv = DEMO_CV
@@ -88,16 +90,26 @@ export function Welcome() {
         {step === 'intro' && (
           <>
             <img className="welcome-logo" src={logo} alt="Swipe4Work" />
-            <p className="kicker">Swipe. Match. Work.</p>
+            <p className="kicker">Werk dat bij je past</p>
             <h2>Wij helpen je met <em>zoekprofielen</em></h2>
             <p className="lead">Upload je cv en onze slimme AI stelt zoekprofielen voor op basis van waar je woont, je huidige baan, je opleiding en wat je eerder deed. Jij kiest welke je bewaart.</p>
             <ul className="usp">
               <li><b>Zoekprofiel</b> Een opgeslagen zoekopdracht, met melding bij nieuwe vacatures</li>
               <li><b>Meerdere profielen</b> Voor een andere regio, een andere functie of voor iemand anders</li>
-              <li><b>Geen account nodig</b> Je cv wordt pas gebruikt als jij solliciteert</li>
+              <li><b>Veilig met een account</b> Voor de AI-functies heb je een gratis account nodig. Zoeken kan zonder</li>
             </ul>
-            <Btn full kind="yellow" onClick={() => { setShown(0); setStep('lezen') }}>Upload mijn cv</Btn>
+            <Btn full kind="yellow" onClick={() => { setShown(0); setStep(loggedIn ? 'lezen' : 'account') }}>{loggedIn ? 'Upload mijn cv' : 'Account maken en cv uploaden'}</Btn>
+            {!loggedIn && <button className="skip" onClick={() => setStep('account')}>Ik heb al een account</button>}
             <button className="skip" onClick={skip}>Overslaan, ik zoek zelf</button>
+          </>
+        )}
+
+        {step === 'account' && (
+          <>
+            <h2>Eerst een gratis account</h2>
+            <p className="lead muted">Zo houden we de AI-functies eerlijk en veilig, en blijven je zoekprofielen bewaard als je op een ander apparaat inlogt.</p>
+            <AuthForm cta="Account maken en doorgaan" onDone={() => { setShown(0); setStep('lezen') }} />
+            <button className="skip dark" onClick={skip}>Overslaan, ik zoek zelf</button>
           </>
         )}
 

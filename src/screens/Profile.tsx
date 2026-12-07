@@ -34,7 +34,7 @@ function ProfileCard({ sp, active, onEdit }: { sp: SearchProfile; active: boolea
         }} />
       </div>
       {!active && <Btn kind="ghost" small arrow={false} onClick={() => { actions.setActive(sp.id); go('/feed') }}>Bekijk vacatures</Btn>}
-      <AccountModal open={building} onClose={() => setBuilding(false)} onDone={() => { actions.patchSearchProfile(sp.id, { scout: true }); toast('Werkgevers kunnen je nu (anoniem) vinden voor dit zoekprofiel') }} title="Eerst even je profiel" intro="Om gescout te kunnen worden hebben we je profiel nodig. Je naam blijft verborgen voor werkgevers tot jij reageert." cta="Profiel opslaan en scouting aan" />
+      <AccountModal open={building} onClose={() => setBuilding(false)} onDone={() => { actions.patchSearchProfile(sp.id, { scout: true }); toast('Werkgevers kunnen je nu (anoniem) vinden voor dit zoekprofiel') }} title="Eerst even een account" intro="Om gescout te kunnen worden hebben we een account nodig. Je naam blijft verborgen voor werkgevers tot jij reageert." cta="Account maken en scouting aan" />
     </article>
   )
 }
@@ -43,6 +43,7 @@ export function ProfileScreen() {
   const st = useStore()
   const p = st.profile
   const [editAccount, setEditAccount] = useState(false)
+  const [loginOpen, setLoginOpen] = useState(false)
   const [editor, setEditor] = useState<string | 'new' | null>(null)
 
   return (
@@ -66,7 +67,7 @@ export function ProfileScreen() {
         <h2 className="section-h">Blokkeerlijst</h2>
         <BlockList />
 
-        <h2 className="section-h">Mijn gegevens</h2>
+        <h2 className="section-h">Mijn account</h2>
         <section className="card">
           {p.created ? (
             <>
@@ -75,19 +76,26 @@ export function ProfileScreen() {
                 <div><h3>{p.name}</h3><p className="muted">{p.email}</p></div>
               </div>
               <div className="chips">{p.skills.map((s) => <Chip key={s}>{s}</Chip>)}</div>
-              <Btn kind="ghost" arrow={false} small onClick={() => setEditAccount(true)}>Gegevens aanpassen</Btn>
+              <div className="btn-row">
+                <Btn kind="ghost" arrow={false} small onClick={() => setEditAccount(true)}>Gegevens aanpassen</Btn>
+                <button className="link" onClick={() => { actions.logout(); toast('Je bent uitgelogd') }}>Uitloggen</button>
+              </div>
             </>
           ) : (
             <>
-              <h3>Je hebt nog geen profiel</h3>
-              <p className="muted">Dat is niet erg. Je maakt het pas aan op het moment dat je solliciteert, of als je gescout wilt worden.</p>
-              <Btn kind="yellow" small onClick={() => setEditAccount(true)}>Nu alvast aanmaken</Btn>
+              <h3>Je bent niet ingelogd</h3>
+              <p className="muted">Zoeken en vacatures bewaren kan zonder account. Een account heb je nodig om te solliciteren, om gescout te worden en om slimme zoekprofielen uit je cv te laten maken.</p>
+              <div className="btn-row">
+                <Btn kind="primary" small onClick={() => setEditAccount(true)}>Account maken</Btn>
+                <button className="link" onClick={() => setLoginOpen(true)}>Inloggen</button>
+              </div>
             </>
           )}
         </section>
       </div>
 
-      <AccountModal open={editAccount} onClose={() => setEditAccount(false)} onDone={() => toast('Profiel opgeslagen')} title={p.created ? 'Mijn gegevens' : 'Maak je profiel aan'} intro={p.created ? undefined : 'Je naam en e-mailadres zijn voor werkgevers pas zichtbaar als je solliciteert.'} cta={p.created ? 'Opslaan' : 'Profiel opslaan'} />
+      <AccountModal open={editAccount} onClose={() => setEditAccount(false)} onDone={() => toast('Profiel opgeslagen')} title={p.created ? 'Mijn gegevens' : 'Maak je account aan'} intro={p.created ? undefined : 'Je naam en e-mailadres zijn voor werkgevers pas zichtbaar als je solliciteert.'} cta={p.created ? 'Opslaan' : 'Account maken'} />
+      <AccountModal open={loginOpen} start="login" onClose={() => setLoginOpen(false)} onDone={() => toast('Welkom terug')} title="Inloggen" />
 
       {editor && <ProfileEditor key={editor} open onClose={() => setEditor(null)} profile={editor === 'new' ? null : st.profiles.find((x) => x.id === editor)} initial={emptyFilters()} />}
     </>

@@ -43,7 +43,7 @@ export function Detail({ vid, route, embedded }: { vid: string; route: Route; em
             <span>Je kwam via Google op deze vacature. Solliciteren kan direct, een account maak je pas daarna.</span>
           </div>
         )}
-        <p className="kicker">{v.company}</p>
+        <p className="kicker">{v.company}<span className="verified" title="Bedrijf is door Swipe4Work gecontroleerd"><Icon n="check" size={11} /> Geverifieerde werkgever</span></p>
         <h1>{v.title}</h1>
         <Meta v={v} regio={regio} />
 

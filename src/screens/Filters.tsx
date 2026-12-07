@@ -35,7 +35,7 @@ function MultiChips({ options, value, onChange, suffix = '' }: { options: string
 export function FilterForm({ value, onChange }: { value: Filters; onChange: (f: Filters) => void }) {
   const set = (p: Partial<Filters>) => onChange({ ...value, ...p })
   const eur = (n: number) => `€${n.toLocaleString('nl-NL')}`
-  const salText = value.salMin <= SAL_BOUNDS[0] && value.salMax >= SAL_BOUNDS[1] ? 'maakt niet uit' : `${eur(value.salMin)} – ${value.salMax >= SAL_BOUNDS[1] ? eur(SAL_BOUNDS[1]) + '+' : eur(value.salMax)}`
+  const salText = value.salMin <= SAL_BOUNDS[0] ? 'maakt niet uit' : `minimaal ${eur(value.salMin)}`
   const hText = value.hMin <= HOURS_BOUNDS[0] && value.hMax >= HOURS_BOUNDS[1] ? 'maakt niet uit' : `${value.hMin} – ${value.hMax} uur`
   return (
     <div className="filter-form">
@@ -59,7 +59,11 @@ export function FilterForm({ value, onChange }: { value: Filters; onChange: (f: 
       )}
       <div className="field">
         <span>Salaris per maand: <b>{salText}</b></span>
-        <RangeSlider min={SAL_BOUNDS[0]} max={SAL_BOUNDS[1]} step={100} value={[value.salMin, value.salMax]} onChange={([a, b]) => set({ salMin: a, salMax: b })} label="Salaris" />
+        <div className="range single">
+          <div className="track" />
+          <div className="fill" style={{ left: `${((value.salMin - SAL_BOUNDS[0]) / (SAL_BOUNDS[1] - SAL_BOUNDS[0])) * 100}%`, right: 0 }} />
+          <input type="range" min={SAL_BOUNDS[0]} max={SAL_BOUNDS[1]} step={100} value={value.salMin} aria-label="Minimaal salaris" onChange={(e) => set({ salMin: Number(e.target.value), salMax: SAL_BOUNDS[1] })} />
+        </div>
       </div>
       <div className="field">
         <span>Uren per week: <b>{hText}</b></span>
@@ -175,7 +179,7 @@ export function ProfileEditor({ open, onClose, profile, initial, onSaved }: { op
         <span><b>Laat werkgevers mij scouten</b><small className="muted block">Werkgevers met een vacature die hierbij past zien jou anoniem en kunnen een seintje sturen.</small></span>
         <Switch on={scout} onChange={toggleScout} label="Scouting" />
       </div>
-      <AccountModal open={building} onClose={() => setBuilding(false)} onDone={() => setScout(true)} title="Eerst even je profiel" intro="Om gescout te kunnen worden hebben we je profiel nodig. Je naam blijft verborgen voor werkgevers tot jij reageert." cta="Profiel opslaan en scouting aan" />
+      <AccountModal open={building} onClose={() => setBuilding(false)} onDone={() => setScout(true)} title="Eerst even een account" intro="Om gescout te kunnen worden hebben we een account nodig. Je naam blijft verborgen voor werkgevers tot jij reageert." cta="Account maken en scouting aan" />
     </Sheet>
   )
 }

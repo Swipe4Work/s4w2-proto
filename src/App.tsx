@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { go, href, useRoute } from './router'
 import logo from './assets/logo.svg'
 import { actions, delivered, unreadCount, useNow, useStore } from './store'
@@ -12,6 +12,7 @@ import { Detail } from './screens/Detail'
 import { Apply } from './screens/Apply'
 import { Messages } from './screens/Messages'
 import { ProfileScreen } from './screens/Profile'
+import { AccountModal } from './screens/ProfileBuilder'
 
 const TABS = [
   { to: '/feed', icon: 'compass', label: 'Ontdek' },
@@ -40,6 +41,9 @@ function DemoSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
         <button onClick={run(() => toast(actions.employerPing() ? 'Werkgever stuurt een bericht…' : 'Solliciteer eerst op een vacature'))}>
           <b>Werkgever stuurt een los bericht</b><small>Naar je nieuwste sollicitatie</small>
         </button>
+        <button onClick={run(() => { actions.logout(); toast('Je bent uitgelogd') })}>
+          <b>Uitloggen</b><small>Terug naar de situatie zonder account</small>
+        </button>
         <button onClick={run(() => { actions.showWelcome(); go('/') })}>
           <b>Toon welkomstvenster opnieuw</b><small>Cv uploaden en zoekprofielen laten voorstellen</small>
         </button>
@@ -56,6 +60,7 @@ export default function App() {
   const st = useStore()
   const now = useNow()
   const [demo, openDemo, closeDemo] = useBool()
+  const [auth, setAuth] = useState<'login' | 'register' | null>(null)
   const root = route.segs[0] ?? ''
 
   // Toast bij binnenkomend bericht
@@ -106,6 +111,16 @@ export default function App() {
               </a>
             ))}
           </nav>
+          <div className="head-account">
+            {st.profile.created ? (
+              <a href={href('/profiel')} className="who" title="Mijn account"><span className="avatar">{st.profile.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>{st.profile.name.split(' ')[0]}</a>
+            ) : (
+              <>
+                <button className="head-link" onClick={() => setAuth('login')}>Inloggen</button>
+                <button className="head-cta" onClick={() => setAuth('register')}>Account maken</button>
+              </>
+            )}
+          </div>
         </header>
       )}
       <main className="screen" key={root + (route.segs[1] ?? '')}>{screen}</main>
@@ -125,6 +140,7 @@ export default function App() {
       )}
       <button className="demo-fab" aria-label="Demo-opties" onClick={openDemo}><Icon n="gear" size={16} /> Demo</button>
       {['feed', 'zoeken'].includes(root) && !route.q.get('bron') && !st.welcomeSeen && <Welcome />}
+      <AccountModal open={!!auth} start={auth ?? 'register'} onClose={() => setAuth(null)} onDone={() => toast('Welkom bij Swipe4Work')} title={auth === 'login' ? 'Inloggen' : 'Maak je account aan'} />
       <ToastHost />
       <DemoSheet open={demo} onClose={closeDemo} />
     </div>

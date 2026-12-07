@@ -206,6 +206,16 @@ export const actions = {
   setActive(pid: string) {
     update((s) => ({ ...s, activeProfileId: pid }))
   },
+  /** Gesimuleerd: er is geen echte server, een account is alleen een vlag in de browser. */
+  register(name: string, email: string) {
+    update((s) => ({ ...s, profile: { ...s.profile, created: true, name: name.trim(), email: email.trim() } }))
+  },
+  login(email: string) {
+    update((s) => ({ ...s, profile: { ...s.profile, created: true, email: email.trim(), name: s.profile.name || email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) } }))
+  },
+  logout() {
+    update((s) => ({ ...s, profile: { ...s.profile, created: false } }))
+  },
   patchProfile(patch: Partial<Profile>) {
     update((s) => ({ ...s, profile: { ...s.profile, ...patch } }))
   },
