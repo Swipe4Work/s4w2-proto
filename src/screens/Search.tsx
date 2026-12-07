@@ -4,7 +4,7 @@ import { type Route, go } from '../router'
 import { actions, useStore } from '../store'
 import { Btn, Icon, TopBar, VacancyCard, useDesktop } from '../ui'
 import { DetailDrawer } from './Detail'
-import { ChipsRow, FilterSheet, ProfileEditor } from './Filters'
+import { ChipsRow, FilterPanel, FilterSheet, ProfileEditor } from './Filters'
 
 export function Search({ route }: { route: Route }) {
   const st = useStore()
@@ -19,7 +19,7 @@ export function Search({ route }: { route: Route }) {
   const [saving, setSaving] = useState(false)
   const [shown, setShown] = useState(20)
 
-  const results = useMemo(() => search(f), [f])
+  const results = useMemo(() => search(f), [f, st.blocked])
   const chips = filterChips(f)
   const n = chips.filter((c) => c.key !== 'functie').length
   const selectedId = desktop ? route.q.get('v') : null
@@ -39,6 +39,7 @@ export function Search({ route }: { route: Route }) {
 
   return (
     <div className="browse">
+      {desktop && <FilterPanel value={f} onChange={change} />}
       <section className="browse-main">
         <TopBar title="Zoeken" />
         <div className="list-pad">
@@ -55,7 +56,7 @@ export function Search({ route }: { route: Route }) {
             <datalist id="functies2">{FUNCTIES.map((x) => <option key={x} value={x} />)}</datalist>
           </div>
           <div className="filter-bar">
-            <button className="edit-btn" onClick={() => setFiltersOpen(true)}>
+            <button className="edit-btn hide-desktop" onClick={() => setFiltersOpen(true)}>
               <Icon n="sliders" size={16} /> Filters{n > 0 && <i className="count-badge">{n}</i>}
             </button>
             <span className="muted count">{results.length} {results.length === 1 ? 'vacature' : 'vacatures'}</span>

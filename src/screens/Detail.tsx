@@ -78,6 +78,18 @@ export function Detail({ vid, route, embedded }: { vid: string; route: Route; em
             <p className="muted">Installeer Swipe4Work voor meldingen bij nieuwe vacatures en een sneller sollicitatieproces. <i>(Demo: dit opent niets.)</i></p>
           </div>
         )}
+        <h3>Kerngegevens</h3>
+        <dl className="facts">
+          <div><dt>Bedrijfsgrootte</dt><dd>{v.size} medewerkers</dd></div>
+          <div><dt>Dienstverband</dt><dd>{v.contract}</dd></div>
+          <div><dt>Niveau</dt><dd>{v.level}</dd></div>
+          <div><dt>Ervaring</dt><dd>{v.exp}</dd></div>
+          <div><dt>Werkplek</dt><dd>{v.remote}</dd></div>
+        </dl>
+        <div className="block-row">
+          <button className="link" onClick={() => { actions.blockCompany(v.company); toast(`${v.company} geblokkeerd`, { label: 'Ongedaan', run: () => actions.unblock('companies', v.company) }) }}>Nooit meer vacatures van {v.company}</button>
+          <button className="link" onClick={() => { actions.blockFunctie(v.title.toLowerCase()); toast(`“${v.title}” geblokkeerd`, { label: 'Ongedaan', run: () => actions.unblock('functies', v.title.toLowerCase()) }) }}>Deze functie nooit meer tonen</button>
+        </div>
         <p className="muted small-note">Vacature voor {s.name.toLowerCase()} · {v.daysAgo === 0 ? 'vandaag geplaatst' : `${v.daysAgo} dagen geleden geplaatst`}</p>
       </div>
 

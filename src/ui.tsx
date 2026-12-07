@@ -103,6 +103,7 @@ export function Meta({ v, regio }: { v: Vacancy; regio?: string }) {
       <li><Icon n="pin" size={14} />{v.city}{d !== null && d > 0 ? ` · ${d} km` : ''}</li>
       <li><Icon n="clock" size={14} />{hoursLabel(v)}</li>
       <li><Icon n="euro" size={14} />{salaryLabel(v)}</li>
+      <li className="meta-size">{v.size} medew.</li>
     </ul>
   )
 }

@@ -1,13 +1,42 @@
 import { useMemo, useState } from 'react'
-import { CITY_NAMES, DISTANCES, FUNCTIES, type Filters, autoName, distLabel, emptyFilters, filterChips, search } from '../data'
+import { CITY_NAMES, CONTRACTS, DISTANCES, EXPS, FUNCTIES, type Filters, HOURS_BOUNDS, LEVELS, POSTED, REMOTES, SAL_BOUNDS, SIZES, autoName, distLabel, emptyFilters, filterChips, search } from '../data'
 import { go } from '../router'
 import { type SearchProfile, actions, useStore } from '../store'
 import { Btn, Chip, Icon, Sheet, Switch, toast } from '../ui'
 import { AccountModal } from './ProfileBuilder'
 
+/** Slider met twee handvatten (van–tot). */
+function RangeSlider({ min, max, step, value, onChange, label }: { min: number; max: number; step: number; value: [number, number]; onChange: (v: [number, number]) => void; label: string }) {
+  const pct = (n: number) => ((n - min) / (max - min)) * 100
+  const [lo, hi] = value
+  return (
+    <div className="range">
+      <div className="track" />
+      <div className="fill" style={{ left: `${pct(lo)}%`, right: `${100 - pct(hi)}%` }} />
+      <input type="range" min={min} max={max} step={step} value={lo} aria-label={`${label}, van`} style={{ zIndex: lo > (min + max) / 2 ? 3 : 2 }}
+        onChange={(e) => onChange([Math.min(Number(e.target.value), hi - step), hi])} />
+      <input type="range" min={min} max={max} step={step} value={hi} aria-label={`${label}, tot`} style={{ zIndex: 2 }}
+        onChange={(e) => onChange([lo, Math.max(Number(e.target.value), lo + step)])} />
+    </div>
+  )
+}
+
+function MultiChips({ options, value, onChange, suffix = '' }: { options: string[]; value: string[]; onChange: (v: string[]) => void; suffix?: string }) {
+  return (
+    <div className="chips">
+      {options.map((o) => (
+        <Chip key={o} active={value.includes(o)} onClick={() => onChange(value.includes(o) ? value.filter((x) => x !== o) : [...value, o])}>{o}{suffix}</Chip>
+      ))}
+    </div>
+  )
+}
+
 /** Dé filters: gebruikt door zoeken én door zoekprofielen. */
 export function FilterForm({ value, onChange }: { value: Filters; onChange: (f: Filters) => void }) {
   const set = (p: Partial<Filters>) => onChange({ ...value, ...p })
+  const eur = (n: number) => `€${n.toLocaleString('nl-NL')}`
+  const salText = value.salMin <= SAL_BOUNDS[0] && value.salMax >= SAL_BOUNDS[1] ? 'maakt niet uit' : `${eur(value.salMin)} – ${value.salMax >= SAL_BOUNDS[1] ? eur(SAL_BOUNDS[1]) + '+' : eur(value.salMax)}`
+  const hText = value.hMin <= HOURS_BOUNDS[0] && value.hMax >= HOURS_BOUNDS[1] ? 'maakt niet uit' : `${value.hMin} – ${value.hMax} uur`
   return (
     <div className="filter-form">
       <label className="field">
@@ -29,12 +58,21 @@ export function FilterForm({ value, onChange }: { value: Filters; onChange: (f: 
         </div>
       )}
       <div className="field">
-        <span>Minimaal salaris: <b>{value.minSalary ? `€${value.minSalary.toLocaleString('nl-NL')}` : 'maakt niet uit'}</b></span>
-        <input type="range" min={0} max={5000} step={250} value={value.minSalary} onChange={(e) => set({ minSalary: Number(e.target.value) })} />
+        <span>Salaris per maand: <b>{salText}</b></span>
+        <RangeSlider min={SAL_BOUNDS[0]} max={SAL_BOUNDS[1]} step={100} value={[value.salMin, value.salMax]} onChange={([a, b]) => set({ salMin: a, salMax: b })} label="Salaris" />
       </div>
       <div className="field">
-        <span>Minimaal aantal uur: <b>{value.minHours ? `${value.minHours} uur` : 'maakt niet uit'}</b></span>
-        <input type="range" min={0} max={40} step={4} value={value.minHours} onChange={(e) => set({ minHours: Number(e.target.value) })} />
+        <span>Uren per week: <b>{hText}</b></span>
+        <RangeSlider min={HOURS_BOUNDS[0]} max={HOURS_BOUNDS[1]} step={4} value={[value.hMin, value.hMax]} onChange={([a, b]) => set({ hMin: a, hMax: b })} label="Uren" />
+      </div>
+      <div className="field"><span>Bedrijfsgrootte</span><MultiChips options={SIZES} suffix=" medew." value={value.sizes} onChange={(sizes) => set({ sizes })} /></div>
+      <div className="field"><span>Dienstverband</span><MultiChips options={CONTRACTS} value={value.contracts} onChange={(contracts) => set({ contracts })} /></div>
+      <div className="field"><span>Opleidingsniveau</span><MultiChips options={LEVELS} value={value.levels} onChange={(levels) => set({ levels })} /></div>
+      <div className="field"><span>Werkervaring</span><MultiChips options={EXPS} value={value.exps} onChange={(exps) => set({ exps })} /></div>
+      <div className="field"><span>Thuiswerken</span><MultiChips options={REMOTES} value={value.remote} onChange={(remote) => set({ remote })} /></div>
+      <div className="field">
+        <span>Geplaatst</span>
+        <div className="chips">{POSTED.map(([d, l]) => <Chip key={d} active={value.maxAge === d} onClick={() => set({ maxAge: d })}>{l}</Chip>)}</div>
       </div>
     </div>
   )
@@ -57,8 +95,23 @@ export function ChipsRow({ value, onChange }: { value: Filters; onChange: (f: Fi
 }
 
 /** Overlay (zijpaneel op desktop, sheet op mobiel) voor het filteren op de zoekpagina. */
+/** Vaste filterkolom naast de resultaten (groot scherm). */
+export function FilterPanel({ value, onChange }: { value: Filters; onChange: (f: Filters) => void }) {
+  const active = filterChips(value).length > 0
+  return (
+    <aside className="filter-panel" aria-label="Filters">
+      <div className="fp-head">
+        <h2>Filters</h2>
+        {active && <button className="link" onClick={() => onChange(emptyFilters())}>Alles wissen</button>}
+      </div>
+      <FilterForm value={value} onChange={onChange} />
+    </aside>
+  )
+}
+
 export function FilterSheet({ open, onClose, value, onChange }: { open: boolean; onClose: () => void; value: Filters; onChange: (f: Filters) => void }) {
-  const count = useMemo(() => search(value).length, [value])
+  const blocked = useStore().blocked
+  const count = useMemo(() => search(value).length, [value, blocked]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Sheet open={open} onClose={onClose} title="Filters"
       footer={<>
@@ -79,7 +132,7 @@ export function ProfileEditor({ open, onClose, profile, initial, onSaved }: { op
   const [notify, setNotify] = useState(profile?.notify ?? true)
   const [scout, setScout] = useState(profile?.scout ?? false)
   const [building, setBuilding] = useState(false)
-  const count = useMemo(() => search(prefs).length, [prefs])
+  const count = useMemo(() => search(prefs).length, [prefs, st.blocked]) // eslint-disable-line react-hooks/exhaustive-deps
   const editing = !!profile
 
   function toggleScout(v: boolean) {

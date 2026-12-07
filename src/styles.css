@@ -315,15 +315,21 @@ input[type=range] { width: 100%; accent-color: var(--navy); }
   .split-detail { overflow-y: auto; background: var(--beige); }
   .detail { max-width: 760px; margin: 0 auto; }
   /* Resultaten zijn de hoofdzaak: raster over de volle breedte */
-  .browse-main { max-width: 1320px; margin: 0 auto; padding-bottom: 48px; }
+  .browse { display: grid; grid-template-columns: 300px minmax(0, 1fr); max-width: 1320px; margin: 0 auto; align-items: start; }
+  .browse-main { padding-bottom: 48px; max-width: 900px; width: 100%; }
+  .filter-panel { position: sticky; top: 64px; max-height: calc(100dvh - 64px); overflow-y: auto; padding: 24px 12px 32px 28px; scrollbar-width: thin; }
+  .fp-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .fp-head h2 { font-size: 1.15rem; }
+  .hide-desktop { display: none !important; }
   .browse-main .topbar { padding-inline: 28px; }
   .browse-main .list-pad { padding-inline: 28px; }
   .browse-main .pills { margin-inline: -28px; padding-inline: 28px; flex-wrap: wrap; overflow: visible; }
-  .browse-main .feed-list, .results-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; padding: 8px 28px 24px; align-items: start; }
+  .browse-main .feed-list, .results-grid { display: flex; flex-direction: column; gap: 12px; padding: 8px 28px 24px; }
   .results-grid { padding: 8px 28px 24px; margin-top: 0; }
   .results-grid.list-pad { padding-inline: 28px; }
   .browse-main .swipe-wrap { margin-bottom: 0; }
-  .browse-main .feed-list .feed-end, .browse-main .feed-list .empty, .results-grid .empty, .results-grid > .btn { grid-column: 1 / -1; justify-self: center; }
+  .browse-main .feed-list .feed-end, .browse-main .feed-list .empty, .results-grid .empty { align-self: center; }
+  .results-grid > .btn { align-self: center; }
   .vcard.feed .art.tall { height: 76px; } .vcard.feed .art-emoji { font-size: 2.2rem; }
   .browse-main .vcard.compact { height: 100%; }
   .browse-main .searchbar { max-width: 560px; }
@@ -428,3 +434,32 @@ input[type=range] { width: 100%; accent-color: var(--navy); }
 .noprofile .btn { margin: 0 auto; }
 
 .sheet-wrap, .modal-wrap, .welcome-wrap { text-align: left; }
+
+/* Lijstweergave: kaarten als rijen */
+.vcard.feed { flex-direction: row; align-items: stretch; }
+.vcard.feed .art.tall { width: 84px; flex: none; height: auto; min-height: 96px; }
+.vcard.feed .art-tag { display: none; }
+.vcard.feed .art-emoji { font-size: 2rem; }
+.vcard.feed .vcard-body { padding-right: 56px; min-width: 0; }
+.vcard.feed h3 { font-size: .95rem; }
+.vcard.feed .save-btn { top: auto; bottom: 10px; box-shadow: none; background: rgba(21, 21, 88, .06); }
+.meta-size { opacity: .8; }
+.pill-count { font-style: normal; font-size: .7rem; font-weight: 700; margin-left: .4rem; padding: .05rem .45rem; border-radius: 100vmin; background: rgba(21, 21, 88, .1); }
+.pill.on .pill-count { background: rgba(255, 255, 255, .22); }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 16px; margin: 8px 0 14px; }
+.facts dt { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; opacity: .6; }
+.facts dd { margin: 0; font-weight: 600; font-size: .9rem; }
+.block-row { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin-bottom: 12px; }
+.block-row .link { font-size: .82rem; color: var(--red); }
+.add-row { display: flex; gap: 8px; align-items: center; margin: 6px 0 10px; }
+.add-row input { flex: 1; min-width: 0; }
+/* Range slider met twee handvatten */
+.range { position: relative; height: 28px; margin: 4px 6px 0; }
+.range .track, .range .fill { position: absolute; top: 12px; height: 4px; border-radius: 2px; }
+.range .track { left: 0; right: 0; background: rgba(21, 21, 88, .15); }
+.range .fill { background: var(--navy); }
+.range input { position: absolute; left: -6px; width: calc(100% + 12px); top: 0; height: 28px; margin: 0; background: none; pointer-events: none; -webkit-appearance: none; appearance: none; }
+.range input::-webkit-slider-runnable-track { background: none; height: 28px; }
+.range input::-moz-range-track { background: none; }
+.range input::-webkit-slider-thumb { -webkit-appearance: none; pointer-events: auto; width: 20px; height: 20px; border-radius: 50%; background: var(--yellow); border: 2px solid var(--navy); cursor: grab; margin-top: 4px; }
+.range input::-moz-range-thumb { pointer-events: auto; width: 16px; height: 16px; border-radius: 50%; background: var(--yellow); border: 2px solid var(--navy); cursor: grab; }

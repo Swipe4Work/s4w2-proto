@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { emptyFilters, filterChips, search } from '../data'
+import { COMPANIES, FUNCTIES, emptyFilters, filterChips, search } from '../data'
 import { go } from '../router'
 import { type SearchProfile, actions, useStore } from '../store'
 import { Btn, Chip, Icon, Switch, TopBar, toast } from '../ui'
@@ -63,6 +63,9 @@ export function ProfileScreen() {
           </>
         )}
 
+        <h2 className="section-h">Blokkeerlijst</h2>
+        <BlockList />
+
         <h2 className="section-h">Mijn gegevens</h2>
         <section className="card">
           {p.created ? (
@@ -88,5 +91,38 @@ export function ProfileScreen() {
 
       {editor && <ProfileEditor key={editor} open onClose={() => setEditor(null)} profile={editor === 'new' ? null : st.profiles.find((x) => x.id === editor)} initial={emptyFilters()} />}
     </>
+  )
+}
+
+function BlockList() {
+  const st = useStore()
+  const [company, setCompany] = useState('')
+  const [functie, setFunctie] = useState('')
+  const addCompany = () => { if (company.trim()) { actions.blockCompany(company.trim()); setCompany('') } }
+  const addFunctie = () => { if (functie.trim()) { actions.blockFunctie(functie.trim().toLowerCase()); setFunctie('') } }
+  return (
+    <section className="card">
+      <p className="muted">Bedrijven waar je nooit wilt werken en functies die je nooit wilt zien. Ze verdwijnen uit al je zoekprofielen en zoekresultaten.</p>
+      <h3>Bedrijven</h3>
+      <form className="add-row" onSubmit={(e) => { e.preventDefault(); addCompany() }}>
+        <input value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Bedrijfsnaam" list="bl-companies" aria-label="Bedrijf blokkeren" />
+        <datalist id="bl-companies">{COMPANIES.map((c) => <option key={c} value={c} />)}</datalist>
+        <Btn kind="ghost" arrow={false} small onClick={addCompany}>Blokkeer</Btn>
+      </form>
+      <div className="chips">
+        {st.blocked.companies.length === 0 && <span className="muted">Nog geen bedrijven geblokkeerd.</span>}
+        {st.blocked.companies.map((c) => <Chip key={c} onClick={() => actions.unblock('companies', c)}>{c} <Icon n="x" size={12} /></Chip>)}
+      </div>
+      <h3>Functies</h3>
+      <form className="add-row" onSubmit={(e) => { e.preventDefault(); addFunctie() }}>
+        <input value={functie} onChange={(e) => setFunctie(e.target.value)} placeholder="Bijvoorbeeld callcenter" list="bl-functies" aria-label="Functie blokkeren" />
+        <datalist id="bl-functies">{FUNCTIES.map((c) => <option key={c} value={c} />)}</datalist>
+        <Btn kind="ghost" arrow={false} small onClick={addFunctie}>Blokkeer</Btn>
+      </form>
+      <div className="chips">
+        {st.blocked.functies.length === 0 && <span className="muted">Nog geen functies geblokkeerd.</span>}
+        {st.blocked.functies.map((c) => <Chip key={c} onClick={() => actions.unblock('functies', c)}>{c} <Icon n="x" size={12} /></Chip>)}
+      </div>
+    </section>
   )
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { type Filters, type Question, SLOTS, autoName, screeningFor, vacancyById, withDefaults } from './data'
+import { type Blocklist, type Filters, type Question, SLOTS, autoName, screeningFor, setBlocklist, vacancyById, withDefaults } from './data'
 
 export type SearchProfile = { id: string; name: string; prefs: Filters; notify: boolean; scout: boolean }
 export type Cv = { file: string; name: string; email: string; functie: string; regio: string; skills: string[]; ervaring: string[]; woonplaats: string; huidigeBaan: string; opleiding: string; eerder: string }
@@ -48,6 +48,7 @@ export type State = {
   welcomeSeen: boolean
   /** Tijdelijke (nog niet opgeslagen) filters per zoekprofiel; sleutel '__search' is de zoekpagina. */
   drafts: Record<string, Filters>
+  blocked: Blocklist
 }
 
 const KEY = 's4w2-proto-v2'
@@ -63,6 +64,7 @@ const initial = (): State => ({
   hintSeen: false,
   welcomeSeen: false,
   drafts: {},
+  blocked: { companies: [], functies: [] },
 })
 
 function load(): State {
@@ -77,8 +79,8 @@ function load(): State {
       if (!merged.profiles.some((p) => p.id === merged.activeProfileId)) merged.activeProfileId = merged.profiles[0]?.id ?? ''
       merged.onboarded = true
       merged.drafts = {}
-      // sectorfilter bestaat niet meer: oude opgeslagen filters opschonen
-      merged.profiles = merged.profiles.map((p) => { const { sectors: _s, ...prefs } = p.prefs as Filters & { sectors?: number[] }; void _s; return { ...p, prefs } })
+      // oude filters (sector, minSalary, ...) opschonen en aanvullen
+      merged.profiles = merged.profiles.map((p) => ({ ...p, prefs: withDefaults(p.prefs) }))
       return merged
     }
   } catch {
@@ -88,9 +90,11 @@ function load(): State {
 }
 
 let state: State = load()
+setBlocklist(state.blocked)
 const listeners = new Set<() => void>()
 function set(next: State) {
   state = next
+  setBlocklist(next.blocked)
   try {
     localStorage.setItem(KEY, JSON.stringify({ ...state, drafts: {} }))
   } catch {
@@ -158,6 +162,16 @@ export const actions = {
       else drafts[key] = f
       return { ...s, drafts }
     })
+  },
+  blockCompany(name: string) {
+    update((s) => ({ ...s, blocked: { ...s.blocked, companies: [...new Set([...s.blocked.companies, name])] } }))
+  },
+  blockFunctie(term: string) {
+    const t = term.trim()
+    if (t) update((s) => ({ ...s, blocked: { ...s.blocked, functies: [...new Set([...s.blocked.functies, t])] } }))
+  },
+  unblock(kind: 'companies' | 'functies', value: string) {
+    update((s) => ({ ...s, blocked: { ...s.blocked, [kind]: s.blocked[kind].filter((x) => x !== value) } }))
   },
   dismissWelcome() {
     update((s) => ({ ...s, welcomeSeen: true }))

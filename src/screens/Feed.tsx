@@ -4,7 +4,7 @@ import { type Route, go } from '../router'
 import { actions, useStore } from '../store'
 import { Btn, Icon, Meta, TopBar, VacancyArt, toast, useDesktop } from '../ui'
 import { DetailDrawer } from './Detail'
-import { ChipsRow, FilterSheet, NoProfile, ProfileEditor } from './Filters'
+import { ChipsRow, FilterPanel, FilterSheet, NoProfile, ProfileEditor } from './Filters'
 
 function SwipeCard({ v, regio, onSaved, onOpen, selected, nudge }: { v: Vacancy; regio: string; onSaved: (v: Vacancy) => void; onOpen: (id: string) => void; selected: boolean; nudge: boolean }) {
   const [dx, setDx] = useState(0)
@@ -110,7 +110,11 @@ function ProfileFeed({ route }: { route: Route }) {
 
   const list = useMemo(
     () => search(prefs).filter(({ v }) => !st.saved.includes(v.id) && !st.apps.some((a) => a.vacancyId === v.id)),
-    [prefs, st.saved, st.apps],
+    [prefs, st.saved, st.apps, st.blocked],
+  )
+  const counts = useMemo(
+    () => Object.fromEntries(st.profiles.map((p) => [p.id, search(p.prefs).filter(({ v }) => !st.saved.includes(v.id) && !st.apps.some((a) => a.vacancyId === v.id)).length])),
+    [st.profiles, st.saved, st.apps, st.blocked],
   )
   const selectedId = desktop ? route.q.get('v') : null
   const open = (id: string) => (desktop ? go(`/feed?v=${id}`, !!route.q.get('v')) : go('/vacature/' + id))
@@ -126,20 +130,21 @@ function ProfileFeed({ route }: { route: Route }) {
 
   return (
     <div className="browse">
+      {desktop && <FilterPanel value={prefs} onChange={setPrefs} />}
       <section className="browse-main">
         <TopBar title="Ontdek" right={<a className="top-link" href="#/bewaard"><Icon n="bookmark" size={18} />{st.saved.length}</a>} />
         <div className="list-pad">
           <div className="pills" role="tablist" aria-label="Zoekprofielen">
             {st.profiles.map((p) => (
               <button key={p.id} role="tab" aria-selected={p.id === active?.id} className={`pill${p.id === active?.id ? ' on' : ''}`} onClick={() => actions.setActive(p.id)}>
-                {p.name}{p.scout && <Icon n="eye" size={13} />}
+                {p.name}{p.scout && <Icon n="eye" size={13} />}<i className="pill-count">{p.id === active?.id ? list.length : counts[p.id]}</i>
               </button>
             ))}
             <button className="pill add" onClick={() => setEditing('new')}><Icon n="plus" size={14} /> Nieuw zoekprofiel</button>
           </div>
           <div className="pbar-row">
             <div className="btn-group">
-              <button className="edit-btn" onClick={() => setFiltersOpen(true)}><Icon n="sliders" size={16} /> Filters{nFilters > 0 && <i className="count-badge">{nFilters}</i>}</button>
+              <button className="edit-btn hide-desktop" onClick={() => setFiltersOpen(true)}><Icon n="sliders" size={16} /> Filters{nFilters > 0 && <i className="count-badge">{nFilters}</i>}</button>
               <button className="ghost-btn" onClick={() => setEditing('edit')}>Zoekprofiel beheren</button>
             </div>
             <span className="muted count">{list.length} vacatures</span>
@@ -153,8 +158,6 @@ function ProfileFeed({ route }: { route: Route }) {
               <button className="link strong" onClick={() => setEditing('new')}>Sla op als zoekprofiel</button>
             </p>
           )}
-          {filterChips(prefs).length === 0 && <p className="muted small-note">Dit zoekprofiel toont alle vacatures. Gebruik de filters om te zoeken, en sla het op als je blij bent met het resultaat.</p>}
-          {!st.hintSeen && list.length > 0 && <p className="hint"><Icon n="arrow" size={14} /> {desktop ? 'Klik op een vacature voor details, of op het bookmark-icoon om te bewaren. In de details bladder je met de pijltjestoetsen.' : 'Swipe een vacature naar rechts om hem te bewaren. Niet interessant? Scroll gewoon door.'}</p>}
         </div>
 
         <div className="feed-list">

@@ -75,6 +75,11 @@ export type Vacancy = {
   daysAgo: number
   contact: string
   contactRole: string
+  size: string
+  contract: string
+  level: string
+  remote: string
+  exp: string
 }
 
 type Row = [string, string, string, number, number, number, number, number, string[], number]
@@ -234,11 +239,42 @@ SECTOR_WEIGHTS.forEach((count, sec) => {
   }
 })
 
+
+// Extra kenmerken (bedrijfsgrootte, dienstverband, ...), deterministisch afgeleid ---------
+export const SIZES = ['1–10', '11–50', '51–200', '201–1.000', '1.000+']
+export const CONTRACTS = ['Vast', 'Tijdelijk', 'Zzp', 'Leerwerk']
+export const LEVELS = ['MBO', 'HBO', 'WO']
+export const REMOTES = ['Op locatie', 'Hybride', 'Thuiswerken']
+export const EXPS = ['Starter', 'Ervaren', 'Senior']
+export const POSTED: [number, string][] = [[0, 'Maakt niet uit'], [1, 'Laatste 24 uur'], [3, 'Laatste 3 dagen'], [7, 'Laatste week'], [14, 'Laatste 2 weken']]
+
+const hash = (t: string) => { let h = 2166136261; for (const c of t) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) } return h >>> 0 }
+function weighted<T>(seed: number, items: [T, number][]): T {
+  let r = seed % items.reduce((a, b) => a + b[1], 0)
+  for (const [it, w] of items) { if (r < w) return it; r -= w }
+  return items[0][0]
+}
+const LEVEL_W: [number, number, number][] = [[40, 45, 15], [15, 55, 30], [75, 22, 3], [25, 60, 15], [35, 55, 10], [5, 50, 45], [40, 50, 10], [85, 14, 1], [55, 40, 5]]
+const REMOTE_W: [number, number, number][] = [[40, 50, 10], [20, 50, 30], [100, 0, 0], [25, 55, 20], [40, 50, 10], [25, 60, 15], [95, 5, 0], [100, 0, 0], [95, 5, 0]]
+const BIG = /gemeente|provincie|waterschap|zorggroep|college|roc |hanze|zorgkantoor|regio/i
+
+function enrich(r: Row, i: number) {
+  const seed = hash(r[0] + r[1] + i)
+  const sec = r[3]
+  const size = SIZES[BIG.test(r[1]) ? 3 + (hash(r[1]) % 2) : hash(r[1]) % 4]
+  const contract = weighted(seed, [['Vast', 62], ['Tijdelijk', 26], ['Zzp', 6], ['Leerwerk', r[7] < 3000 ? 6 : 0]] as [string, number][])
+  const level = weighted(seed >>> 3, LEVEL_W[sec].map((w, k) => [LEVELS[k], w] as [string, number]))
+  const remote = weighted(seed >>> 5, REMOTE_W[sec].map((w, k) => [REMOTES[k], w] as [string, number]).filter(([, w]) => w > 0))
+  const exp = r[7] < 3300 ? 'Starter' : r[7] < 4600 ? 'Ervaren' : 'Senior'
+  return { size, contract, level, remote, exp }
+}
+
 export const VACANCIES: Vacancy[] = [...rows, ...GENERATED].map((r, i) => ({
   id: 'v' + (i + 1),
   title: r[0], company: r[1], city: r[2], sector: r[3],
   hMin: r[4], hMax: r[5], salMin: r[6], salMax: r[7], skills: r[8], daysAgo: r[9],
   contact: CONTACTS[i % CONTACTS.length][0], contactRole: CONTACTS[i % CONTACTS.length][1],
+  ...enrich(r, i),
 }))
 
 export const vacancyById = (id: string) => VACANCIES.find((v) => v.id === id)
@@ -261,10 +297,35 @@ export function describe(v: Vacancy) {
 
 // Zoeken ----------------------------------------------------------------
 
-export type Filters = { functie: string; regio: string; afstand: number; minSalary: number; minHours: number }
+export const SAL_BOUNDS: [number, number] = [1800, 7000]
+export const HOURS_BOUNDS: [number, number] = [8, 40]
+export type Filters = {
+  functie: string; regio: string; afstand: number
+  salMin: number; salMax: number; hMin: number; hMax: number
+  sizes: string[]; contracts: string[]; levels: string[]; remote: string[]; exps: string[]
+  maxAge: number
+}
 export type Prefs = Filters
-export const emptyFilters = (): Filters => ({ functie: '', regio: '', afstand: 50, minSalary: 0, minHours: 0 })
-export const withDefaults = (f: Partial<Filters>): Filters => ({ ...emptyFilters(), ...f })
+export const emptyFilters = (): Filters => ({
+  functie: '', regio: '', afstand: 50,
+  salMin: SAL_BOUNDS[0], salMax: SAL_BOUNDS[1], hMin: HOURS_BOUNDS[0], hMax: HOURS_BOUNDS[1],
+  sizes: [], contracts: [], levels: [], remote: [], exps: [], maxAge: 0,
+})
+/** Alleen bekende velden, aangevuld met standaardwaarden (ook voor oude opgeslagen filters). */
+export function withDefaults(f: Partial<Filters>): Filters {
+  const base = emptyFilters()
+  const out = { ...base }
+  for (const k of Object.keys(base) as (keyof Filters)[]) if (f[k] !== undefined) (out as Record<string, unknown>)[k] = f[k]
+  return out
+}
+
+// Blokkeerlijst: bedrijven en functies die je nooit wilt zien -----------------
+export type Blocklist = { companies: string[]; functies: string[] }
+let BLOCK: Blocklist = { companies: [], functies: [] }
+export const setBlocklist = (b: Blocklist) => { BLOCK = b }
+export const isBlocked = (v: Vacancy) =>
+  BLOCK.companies.includes(v.company) || BLOCK.functies.some((t) => t.trim() && v.title.toLowerCase().includes(t.trim().toLowerCase()))
+export const COMPANIES = [...new Set(VACANCIES.map((v) => v.company))].sort()
 
 const stem = (w: string) => w.toLowerCase().replace(/[^a-z0-9à-ÿ ]/gi, '').slice(0, 5)
 
@@ -279,21 +340,40 @@ export function distanceTo(v: Vacancy, regio: string) {
   return regio ? distanceKm(regio, v.city) : null
 }
 
-export function search(f: Filters) {
+export function search(f: Filters, ignoreBlocked = false) {
+  const salOn = f.salMin > SAL_BOUNDS[0] || f.salMax < SAL_BOUNDS[1]
+  const hOn = f.hMin > HOURS_BOUNDS[0] || f.hMax < HOURS_BOUNDS[1]
   return VACANCIES.map((v) => ({ v, d: distanceTo(v, f.regio) }))
+    .filter(({ v }) => ignoreBlocked || !isBlocked(v))
     .filter(({ v, d }) => matchesFunctie(v, f.functie) && (d === null || d <= f.afstand))
-    .filter(({ v }) => !f.minSalary || v.salMax >= f.minSalary)
-    .filter(({ v }) => !f.minHours || v.hMax >= f.minHours)
+    .filter(({ v }) => !salOn || (v.salMax >= f.salMin && v.salMin <= f.salMax))
+    .filter(({ v }) => !hOn || (v.hMax >= f.hMin && v.hMin <= f.hMax))
+    .filter(({ v }) => !f.sizes.length || f.sizes.includes(v.size))
+    .filter(({ v }) => !f.contracts.length || f.contracts.includes(v.contract))
+    .filter(({ v }) => !f.levels.length || f.levels.includes(v.level))
+    .filter(({ v }) => !f.remote.length || f.remote.includes(v.remote))
+    .filter(({ v }) => !f.exps.length || f.exps.includes(v.exp))
+    .filter(({ v }) => !f.maxAge || v.daysAgo <= f.maxAge)
     .sort((a, b) => (a.d ?? 0) - (b.d ?? 0) || a.v.daysAgo - b.v.daysAgo)
 }
 
 export type FilterChip = { key: string; label: string; clear: Partial<Filters> }
 export function filterChips(f: Filters): FilterChip[] {
   const out: FilterChip[] = []
+  const e = emptyFilters()
   if (f.functie.trim()) out.push({ key: 'functie', label: f.functie.trim(), clear: { functie: '' } })
   if (f.regio) out.push({ key: 'regio', label: `${f.regio} · ${distLabel(f.afstand)}`, clear: { regio: '' } })
-  if (f.minSalary) out.push({ key: 'sal', label: `Vanaf €${f.minSalary.toLocaleString('nl-NL')}`, clear: { minSalary: 0 } })
-  if (f.minHours) out.push({ key: 'uren', label: `Minimaal ${f.minHours} uur`, clear: { minHours: 0 } })
+  const eur = (n: number) => `€${n.toLocaleString('nl-NL')}`
+  if (f.salMin > e.salMin || f.salMax < e.salMax)
+    out.push({ key: 'sal', label: f.salMax >= e.salMax ? `Vanaf ${eur(f.salMin)}` : f.salMin <= e.salMin ? `Tot ${eur(f.salMax)}` : `${eur(f.salMin)}–${f.salMax.toLocaleString('nl-NL')}`, clear: { salMin: e.salMin, salMax: e.salMax } })
+  if (f.hMin > e.hMin || f.hMax < e.hMax)
+    out.push({ key: 'uren', label: f.hMax >= e.hMax ? `Vanaf ${f.hMin} uur` : f.hMin <= e.hMin ? `Tot ${f.hMax} uur` : `${f.hMin}–${f.hMax} uur`, clear: { hMin: e.hMin, hMax: e.hMax } })
+  if (f.sizes.length) out.push({ key: 'sizes', label: `Bedrijfsgrootte ${f.sizes.join(', ')}`, clear: { sizes: [] } })
+  if (f.contracts.length) out.push({ key: 'contracts', label: f.contracts.join(', '), clear: { contracts: [] } })
+  if (f.levels.length) out.push({ key: 'levels', label: f.levels.join(', '), clear: { levels: [] } })
+  if (f.remote.length) out.push({ key: 'remote', label: f.remote.join(', '), clear: { remote: [] } })
+  if (f.exps.length) out.push({ key: 'exps', label: f.exps.join(', '), clear: { exps: [] } })
+  if (f.maxAge) out.push({ key: 'maxAge', label: POSTED.find((p) => p[0] === f.maxAge)?.[1] ?? '', clear: { maxAge: 0 } })
   return out
 }
 
@@ -302,7 +382,7 @@ export function autoName(f: Filters) {
   if (fn && f.regio) return `${fn} in ${f.regio}`
   if (fn) return fn
   if (f.regio) return `Alles in ${f.regio}`
-  return 'Alle vacatures'
+  return 'Mijn zoekprofiel'
 }
 
 export const FUNCTIES = ['Elektromonteur', 'Marketeer', 'Developer', 'Verpleegkundige', 'Administratief medewerker', 'Docent', 'Barista', 'Magazijnmedewerker', 'Accountmanager', 'Pedagogisch medewerker']
