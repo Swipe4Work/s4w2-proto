@@ -280,6 +280,18 @@ export const VACANCIES: Vacancy[] = [...rows, ...GENERATED].map((r, i) => ({
 export const vacancyById = (id: string) => VACANCIES.find((v) => v.id === id)
 export const sectorOf = (v: Vacancy) => SECTORS[v.sector]
 
+const PHOTOS: Record<string, string[]> = {
+  fin: ['finance-3', 'overheid-3'], ict: ['it-2', 'it-3', 'it-4'], hor: ['horeca-1', 'horeca-3'], mkt: ['marketing-1', 'marketing-2'],
+  sal: ['sales-2', 'sales-3', 'sales-4'], bel: ['overheid-3', 'overheid-4'], ond: ['onderwijs-1', 'zorg-2'],
+  tec: ['techniek-1', 'techniek-2', 'techniek-3', 'techniek-4'], zor: ['zorg-2', 'onderwijs-1'],
+}
+/** Foto bij een vacature: per sector een kleine set, deterministisch gekozen. */
+export function photoOf(v: Vacancy) {
+  const set = PHOTOS[sectorOf(v).id] ?? PHOTOS.fin
+  const n = [...v.id].reduce((a, c) => a + c.charCodeAt(0), 0)
+  return `${import.meta.env.BASE_URL}img/vac/${set[n % set.length]}.webp`
+}
+
 export const hoursLabel = (v: Vacancy) => (v.hMin === v.hMax ? `${v.hMax} uur` : `${v.hMin}–${v.hMax} uur`)
 export const salaryLabel = (v: Vacancy) => `€${v.salMin.toLocaleString('nl-NL')}–${v.salMax.toLocaleString('nl-NL')}`
 export const agoLabel = (d: number) => (d === 0 ? 'Vandaag' : d === 1 ? 'Gisteren' : `${d} dagen geleden`)

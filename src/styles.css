@@ -583,3 +583,35 @@ h1, h2, h3 { letter-spacing: -.012em; }
 .detail .art.tall { border-radius: 0; }
 .count { white-space: nowrap; }
 .pbar-row { flex-wrap: wrap; row-gap: 8px; }
+
+/* Foto's in vacatures */
+.art { background-size: cover; background-position: center; background-color: color-mix(in srgb, var(--sec) 16%, #fff); }
+.art .logo-tile { position: absolute; left: 6px; bottom: 6px; width: 30px; height: 30px; font-size: .62rem; border-radius: 8px; border: 2px solid #fff; }
+.vcard.compact .art, .vcard.feed .art.tall { width: 112px; min-height: 108px; padding: 0; display: block; }
+.vcard.feed .art.tall .logo-tile { width: 30px; height: 30px; font-size: .62rem; border-radius: 8px; }
+.art.tall { height: 190px; display: block; padding: 0; }
+.detail .art.tall, .detail.embedded .art.tall { height: 190px; }
+.art.tall .logo-tile { left: 24px; bottom: -26px; width: 60px; height: 60px; font-size: 1.2rem; border-radius: 14px; border: 3px solid #fff; z-index: 2; }
+.art.tall .art-tag { right: 16px; top: 14px; }
+.detail .detail-body { padding-top: 36px; }
+.apply-for .art { width: 56px; height: 56px; border-radius: 10px; min-height: 0; }
+.apply-for .art .logo-tile { display: none; }
+
+/* Swipe-to-confirm */
+.swipe-confirm { position: relative; flex: 1; height: 60px; border-radius: 12px; background: var(--navy); color: #fff; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+.sc-label { position: absolute; inset: 0; display: grid; place-items: center; padding-left: 40px; font-weight: 700; font-size: .92rem; letter-spacing: .01em; pointer-events: none; }
+.sc-label::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, .22) 50%, transparent 65%); background-size: 250% 100%; animation: shimmer 2.8s linear infinite; mix-blend-mode: overlay; }
+@keyframes shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+.sc-fill { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255, 199, 59, .22); pointer-events: none; }
+.sc-handle { position: absolute; left: 4px; top: 4px; width: 52px; height: 52px; border-radius: 9px; background: var(--yellow); color: var(--navy); display: grid; place-items: center; cursor: grab; touch-action: none; }
+.sc-handle:active { cursor: grabbing; }
+.swipe-confirm.done { background: #1b7a52; }
+.confirm-slot { display: flex; margin-top: 18px; }
+.cta-bar .swipe-confirm { height: 52px; }
+.cta-bar .sc-handle { width: 44px; height: 44px; }
+.cta-bar .swipe-confirm .sc-label { font-size: .88rem; }
+
+/* Swipe-to-remove op Bewaard */
+.swipe-remove { position: relative; border-radius: var(--radius); overflow: hidden; }
+.sr-bg { position: absolute; inset: 0; background: var(--red); color: #fff; display: flex; align-items: center; justify-content: flex-end; gap: .5rem; padding-right: 22px; font-weight: 700; font-size: .85rem; }
+.swipe-remove > div:last-child { position: relative; }

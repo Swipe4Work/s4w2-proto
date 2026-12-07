@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { type Filters, FUNCTIES, emptyFilters, filterChips, search } from '../data'
 import { type Route, go } from '../router'
 import { actions, useStore } from '../store'
-import { Btn, Icon, TopBar, VacancyCard, useDesktop } from '../ui'
+import { Btn, Icon, TopBar, toast, useDesktop } from '../ui'
+import { SwipeCard } from './Feed'
 import { DetailDrawer } from './Detail'
 import { ChipsRow, FilterPanel, FilterSheet, ProfileEditor } from './Filters'
 
@@ -19,7 +20,7 @@ export function Search({ route }: { route: Route }) {
   const [saving, setSaving] = useState(false)
   const [shown, setShown] = useState(20)
 
-  const results = useMemo(() => search(f), [f, st.blocked])
+  const results = useMemo(() => search(f).filter(({ v }) => !st.saved.includes(v.id)), [f, st.blocked, st.saved])
   const chips = filterChips(f)
   const n = chips.filter((c) => c.key !== 'functie').length
   const selectedId = desktop ? route.q.get('v') : null
@@ -72,7 +73,7 @@ export function Search({ route }: { route: Route }) {
         </div>
 
         <div className="list list-pad results-grid">
-          {results.slice(0, shown).map(({ v }) => <VacancyCard key={v.id} v={v} regio={f.regio} compact onOpen={open} selected={v.id === selectedId} />)}
+          {results.slice(0, shown).map(({ v }) => <SwipeCard key={v.id} v={v} regio={f.regio} onOpen={open} selected={v.id === selectedId} nudge={false} onSaved={(x) => { actions.toggleSave(x.id); toast(`${x.title} bewaard`, { label: 'Ongedaan', run: () => actions.toggleSave(x.id) }) }} />)}
           {results.length > shown && <Btn kind="ghost" onClick={() => setShown(shown + 20)}>Toon meer ({results.length - shown})</Btn>}
           {results.length === 0 && (
             <div className="empty">

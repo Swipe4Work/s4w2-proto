@@ -6,7 +6,7 @@ import { Btn, Icon, Meta, TopBar, VacancyArt, toast, useDesktop } from '../ui'
 import { DetailDrawer } from './Detail'
 import { ChipsRow, FilterPanel, FilterSheet, NoProfile, ProfileEditor } from './Filters'
 
-function SwipeCard({ v, regio, onSaved, onOpen, selected, nudge }: { v: Vacancy; regio: string; onSaved: (v: Vacancy) => void; onOpen: (id: string) => void; selected: boolean; nudge: boolean }) {
+export function SwipeCard({ v, regio, onSaved, onOpen, selected, nudge }: { v: Vacancy; regio: string; onSaved: (v: Vacancy) => void; onOpen: (id: string) => void; selected: boolean; nudge: boolean }) {
   const [dx, setDx] = useState(0)
   const [phase, setPhase] = useState<'idle' | 'fly' | 'collapse'>('idle')
   const drag = useRef<{ x: number; y: number; lock: '' | 'x' | 'y'; id: number } | null>(null)

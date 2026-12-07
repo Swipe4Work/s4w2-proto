@@ -1,5 +1,5 @@
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from 'react'
-import { type Vacancy, agoLabel, distanceTo, hoursLabel, salaryLabel, sectorOf } from './data'
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { type Vacancy, agoLabel, distanceTo, hoursLabel, photoOf, salaryLabel, sectorOf } from './data'
 import { actions, useStore } from './store'
 import { go, href } from './router'
 
@@ -91,7 +91,7 @@ const initials = (name: string) => name.replace(/[^\p{L}\p{N} ]/gu, '').split(' 
 export function VacancyArt({ v, tall }: { v: Vacancy; tall?: boolean }) {
   const s = sectorOf(v)
   return (
-    <div className={`art${tall ? ' tall' : ''}`} style={{ '--sec': s.bg, '--secfg': s.fg } as React.CSSProperties}>
+    <div className={`art${tall ? ' tall' : ''}`} style={{ '--sec': s.bg, '--secfg': s.fg, backgroundImage: `url(${photoOf(v)})` } as React.CSSProperties}>
       <span className="logo-tile" aria-hidden="true">{initials(v.company)}</span>
       <span className="art-tag">{s.short}</span>
     </div>
@@ -228,4 +228,53 @@ export function timeAgo(at: number, now: number) {
   const h = Math.floor(m / 60)
   if (h < 24) return `${h} uur geleden`
   return new Date(at).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })
+}
+
+
+/** Swipe-to-confirm, zoals het iOS-slot: sleep het handvat naar rechts. Klikken of Enter werkt ook. */
+export function SwipeToConfirm({ label, onDone }: { label: string; onDone: () => void }) {
+  const track = useRef<HTMLDivElement>(null)
+  const [x, setX] = useState(0)
+  const [done, setDone] = useState(false)
+  const drag = useRef<{ sx: number; max: number; moved: boolean } | null>(null)
+  const HANDLE = 52
+
+  const finish = () => { setDone(true); setX(drag.current?.max ?? (track.current ? track.current.clientWidth - HANDLE - 8 : 240)); setTimeout(onDone, 280) }
+  function down(e: React.PointerEvent) {
+    if (done) return
+    const max = (track.current?.clientWidth ?? 300) - HANDLE - 8
+    drag.current = { sx: e.clientX - x, max, moved: false }
+    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+  }
+  function move(e: React.PointerEvent) {
+    const d = drag.current
+    if (!d) return
+    const nx = Math.min(d.max, Math.max(0, e.clientX - d.sx))
+    if (nx > 4) d.moved = true
+    setX(nx)
+  }
+  function up() {
+    const d = drag.current
+    drag.current = null
+    if (!d) return
+    if (!d.moved) { d.max = d.max; finish(); return }
+    if (x > d.max * 0.8) finish()
+    else setX(0)
+  }
+  const max = (track.current?.clientWidth ?? 300) - HANDLE - 8
+  const p = Math.min(1, x / Math.max(1, max))
+  return (
+    <div className={`swipe-confirm${done ? ' done' : ''}`} ref={track}>
+      <span className="sc-label" style={{ opacity: 1 - p * 1.2 }}>{label}</span>
+      <div className="sc-fill" style={{ width: x + HANDLE + 4 }} />
+      <button
+        className="sc-handle" aria-label={label}
+        style={{ transform: `translateX(${x}px)`, transition: drag.current ? 'none' : 'transform .3s var(--ease)' }}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setX(0) }}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); finish() } }}
+      >
+        <Icon n="arrow" size={20} />
+      </button>
+    </div>
+  )
 }

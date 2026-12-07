@@ -1,8 +1,37 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { type Vacancy, distanceTo, hoursLabel, salaryLabel, sectorOf, vacancyById } from '../data'
 import { type Route, go } from '../router'
 import { actions, useStore } from '../store'
 import { Btn, Icon, TopBar, VacancyArt, toast } from '../ui'
+
+/** Rij die je naar links kunt vegen om te verwijderen. */
+function SwipeRemove({ children, onRemove }: { children: React.ReactNode; onRemove: () => void }) {
+  const [dx, setDx] = useState(0)
+  const d = useRef<{ x: number; y: number; lock: '' | 'x' | 'y' } | null>(null)
+  return (
+    <div className="swipe-remove">
+      <div className="sr-bg" style={{ opacity: Math.min(1, -dx / 96) }}><Icon n="trash" size={20} /> Verwijderen</div>
+      <div
+        style={{ transform: `translateX(${dx}px)`, transition: d.current?.lock === 'x' ? 'none' : 'transform .25s var(--ease)', touchAction: 'pan-y' }}
+        onPointerDown={(e) => { d.current = { x: e.clientX, y: e.clientY, lock: '' } }}
+        onPointerMove={(e) => {
+          const s = d.current
+          if (!s) return
+          const ddx = e.clientX - s.x, ddy = e.clientY - s.y
+          if (!s.lock && (Math.abs(ddx) > 8 || Math.abs(ddy) > 8)) {
+            s.lock = Math.abs(ddx) > Math.abs(ddy) ? 'x' : 'y'
+            if (s.lock === 'x') (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+          }
+          if (s.lock === 'x') setDx(Math.min(0, ddx))
+        }}
+        onPointerUp={() => { const s = d.current; d.current = null; if (s?.lock === 'x' && dx < -96) { setDx(-520); setTimeout(onRemove, 200) } else setDx(0) }}
+        onPointerCancel={() => { d.current = null; setDx(0) }}
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
 
 export function Saved() {
   const st = useStore()
@@ -28,7 +57,8 @@ export function Saved() {
             <p className="muted">Je shortlist. Selecteer er 2 of 3 om ze naast elkaar te zetten.</p>
             <div className="list saved-grid">
               {list.map((v) => (
-                <article key={v.id} className={`vcard saved${picked.includes(v.id) ? ' picked' : ''}`}>
+                <SwipeRemove key={v.id} onRemove={() => { actions.toggleSave(v.id); setPicked(picked.filter((x) => x !== v.id)); toast('Verwijderd uit bewaard', { label: 'Ongedaan', run: () => actions.toggleSave(v.id) }) }}>
+                <article className={`vcard saved${picked.includes(v.id) ? ' picked' : ''}`}>
                   <label className="pick" aria-label={`Selecteer ${v.title}`}>
                     <input type="checkbox" checked={picked.includes(v.id)} onChange={() => toggle(v.id)} />
                     <i><Icon n="check" size={14} /></i>
@@ -44,6 +74,7 @@ export function Saved() {
                     <Icon n="trash" size={18} />
                   </button>
                 </article>
+                </SwipeRemove>
               ))}
             </div>
           </>

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { sectorOf, vacancyById } from '../data'
 import { type Route, go } from '../router'
 import { actions, useStore } from '../store'
-import { Btn, Icon, TopBar, VacancyArt } from '../ui'
+import { Btn, Icon, SwipeToConfirm, TopBar, VacancyArt } from '../ui'
 import { AccountModal, ProfileBuilder } from './ProfileBuilder'
 
 export function Apply({ route }: { route: Route }) {
@@ -55,7 +55,7 @@ export function Apply({ route }: { route: Route }) {
               <li><b>Je vult je skills aan.</b> We laten zien welke skills {v.company} zoekt en welke je nog mist.</li>
               <li><b>De werkgever krijgt een complete sollicitatie.</b> Zij hoeven niets meer na te vragen en reageren daardoor sneller.</li>
             </ol>
-            <Btn full kind="yellow" onClick={submit}>Verstuur sollicitatie</Btn>
+            <div className="confirm-slot"><SwipeToConfirm label="Swipe om te versturen" onDone={submit} /></div>
           </>
         )}
 

@@ -2,7 +2,7 @@ import { describe, sectorOf, vacancyById } from '../data'
 import { useEffect } from 'react'
 import { type Route, back, go } from '../router'
 import { actions, useStore } from '../store'
-import { Btn, Icon, Meta, VacancyArt, toast } from '../ui'
+import { Btn, Icon, Meta, SwipeToConfirm, VacancyArt, toast } from '../ui'
 
 export function Detail({ vid, route, embedded }: { vid: string; route: Route; embedded?: boolean }) {
   const st = useStore()
@@ -98,7 +98,7 @@ export function Detail({ vid, route, embedded }: { vid: string; route: Route; em
           <Icon n="bookmark" fill={saved} />
         </button>
         <button className="icon-btn big" aria-label="Delen" onClick={share}><Icon n="share" /></button>
-        {app ? <Btn full kind="ghost" to={`/berichten/${app.id}`}>Gesolliciteerd · bekijk berichten</Btn> : <Btn full kind="yellow" onClick={() => go('/solliciteren/' + v.id)}>Solliciteer</Btn>}
+        {app ? <Btn full kind="ghost" to={`/berichten/${app.id}`}>Gesolliciteerd · bekijk berichten</Btn> : <SwipeToConfirm label="Swipe om te solliciteren" onDone={() => go('/solliciteren/' + v.id)} />}
       </div>
     </div>
   )
