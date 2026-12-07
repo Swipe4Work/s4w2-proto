@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { go, href, useRoute } from './router'
+import logo from './assets/logo.svg'
 import { actions, delivered, unreadCount, useNow, useStore } from './store'
 import { VACANCIES, vacancyById } from './data'
 import { Icon, Sheet, ToastHost, toast, useBool } from './ui'
@@ -9,7 +10,7 @@ import { Search } from './screens/Search'
 import { Compare, Saved } from './screens/Saved'
 import { Detail } from './screens/Detail'
 import { Apply } from './screens/Apply'
-import { MessageList, Thread } from './screens/Messages'
+import { Messages } from './screens/Messages'
 import { ProfileScreen } from './screens/Profile'
 
 const TABS = [
@@ -79,39 +80,52 @@ export default function App() {
   let screen
   switch (root) {
     case 'onboarding': screen = <Onboarding />; break
-    case 'feed': screen = <Feed />; break
-    case 'zoeken': screen = <Search key={route.path + route.q.toString()} route={route} />; break
+    case 'feed': screen = <Feed route={route} />; break
+    case 'zoeken': screen = <Search key={['functie', 'regio', 'afstand', 'bron'].map((k) => route.q.get(k)).join('|')} route={route} />; break
     case 'bewaard': screen = <Saved />; break
     case 'vergelijk': screen = <Compare route={route} />; break
-    case 'vacature': screen = <Detail key={route.segs[1]} route={route} />; break
+    case 'vacature': screen = <Detail key={route.segs[1]} vid={route.segs[1]} route={route} />; break
     case 'solliciteren': screen = <Apply key={route.segs[1]} route={route} />; break
-    case 'berichten': screen = route.segs[1] ? <Thread route={route} /> : <MessageList />; break
+    case 'berichten': screen = <Messages route={route} />; break
     case 'profiel': screen = <ProfileScreen />; break
     default: screen = null
   }
 
+  const tabsHidden = hideNav
   return (
-    <div className="stage">
-      <div className="shell">
-        <main className="screen" key={root + (route.segs[1] ?? '')}>{screen}</main>
-        {!hideNav && (
-          <nav className="tabbar" aria-label="Hoofdmenu">
+    <div className={`app root-${root || 'home'}${tabsHidden ? ' no-tabs' : ''}`}>
+      {root !== 'onboarding' && (
+        <header className="site-head">
+          <a className="site-logo" href={href('/feed')} aria-label="Swipe4Work, naar Ontdek"><img src={logo} alt="Swipe4Work" /></a>
+          <nav aria-label="Hoofdmenu">
             {TABS.map((t) => (
               <a key={t.to} href={href(t.to)} className={root === t.to.slice(1) ? 'on' : ''}>
-                <span className="tab-ico">
-                  <Icon n={t.icon} size={22} />
-                  {t.to === '/berichten' && total > 0 && <i className="dot">{total}</i>}
-                  {t.to === '/bewaard' && st.saved.length > 0 && <i className="dot soft">{st.saved.length}</i>}
-                </span>
                 {t.label}
+                {t.to === '/berichten' && total > 0 && <i className="dot inline">{total}</i>}
+                {t.to === '/bewaard' && st.saved.length > 0 && <i className="dot inline soft">{st.saved.length}</i>}
               </a>
             ))}
           </nav>
-        )}
-        <button className="demo-fab" aria-label="Demo-opties" onClick={openDemo}><Icon n="gear" size={16} /> Demo</button>
-        <ToastHost />
-        <DemoSheet open={demo} onClose={closeDemo} />
-      </div>
+        </header>
+      )}
+      <main className="screen" key={root + (route.segs[1] ?? '')}>{screen}</main>
+      {!hideNav && (
+        <nav className="tabbar" aria-label="Hoofdmenu">
+          {TABS.map((t) => (
+            <a key={t.to} href={href(t.to)} className={root === t.to.slice(1) ? 'on' : ''}>
+              <span className="tab-ico">
+                <Icon n={t.icon} size={22} />
+                {t.to === '/berichten' && total > 0 && <i className="dot">{total}</i>}
+                {t.to === '/bewaard' && st.saved.length > 0 && <i className="dot soft">{st.saved.length}</i>}
+              </span>
+              {t.label}
+            </a>
+          ))}
+        </nav>
+      )}
+      <button className="demo-fab" aria-label="Demo-opties" onClick={openDemo}><Icon n="gear" size={16} /> Demo</button>
+      <ToastHost />
+      <DemoSheet open={demo} onClose={closeDemo} />
     </div>
   )
 }

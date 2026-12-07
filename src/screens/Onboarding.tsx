@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import logo from '../assets/logo.svg'
-import { CITY_NAMES, DISTANCES, FUNCTIES, distLabel } from '../data'
+import { CITY_NAMES, DISTANCES, FUNCTIES, autoName, distLabel, emptyFilters } from '../data'
 import { go } from '../router'
 import { type Cv, actions } from '../store'
 import { Btn, Chip, Icon } from '../ui'
@@ -22,6 +22,7 @@ export function Onboarding() {
   const [functie, setFunctie] = useState('')
   const [regio, setRegio] = useState('Groningen')
   const [afstand, setAfstand] = useState(50)
+  const [naam, setNaam] = useState('')
 
   function upload() {
     setReading(true)
@@ -33,13 +34,13 @@ export function Onboarding() {
     }, 1400)
   }
   function finish() {
-    actions.completeOnboarding({ functie: functie.trim(), regio, afstand }, cv)
+    actions.completeOnboarding({ functie: functie.trim(), regio, afstand }, cv, naam)
     go('/feed', true)
   }
 
   if (step === 'intro')
     return (
-      <div className="onb onb-intro">
+      <div className="onb-bg navy"><div className="onb onb-intro">
         <img className="onb-logo" src={logo} alt="Swipe4Work" />
         <div className="onb-hero">
           <p className="kicker">Swipe. Match. Work.</p>
@@ -54,12 +55,12 @@ export function Onboarding() {
         <div className="onb-actions">
           <Btn full kind="yellow" onClick={() => setStep('cv')}>Start met zoeken</Btn>
         </div>
-      </div>
+      </div></div>
     )
 
   if (step === 'cv')
     return (
-      <div className="onb">
+      <div className="onb-bg"><div className="onb">
         <button className="icon-btn back" aria-label="Terug" onClick={() => setStep('intro')}><Icon n="back" /></button>
         <h1>Zal ik een voorzet doen?</h1>
         <p className="lead">Upload je cv en wij stellen een zoekprofiel voor. Dat is helemaal optioneel.</p>
@@ -98,11 +99,11 @@ export function Onboarding() {
             <Btn full kind="ghost" arrow={false} onClick={() => setStep('vragen')}>Liever geen cv, ik beantwoord 2 vragen</Btn>
           )}
         </div>
-      </div>
+      </div></div>
     )
 
   return (
-    <div className="onb">
+    <div className="onb-bg"><div className="onb">
       <button className="icon-btn back" aria-label="Terug" onClick={() => setStep('cv')}><Icon n="back" /></button>
       <h1>Twee vragen, en je bent erin</h1>
       <p className="lead">Je ziet meteen alle vacatures in jouw regio. Zoek je iets specifieks? Vul dan een functie in.</p>
@@ -127,9 +128,15 @@ export function Onboarding() {
         </div>
       </div>
 
+      <label className="field">
+        <span>Geef je zoekprofiel een naam <em>(optioneel)</em></span>
+        <input value={naam} onChange={(e) => setNaam(e.target.value)} placeholder={autoName({ ...emptyFilters(), functie: functie.trim(), regio })} maxLength={40} />
+        <small className="muted">Je kunt later meerdere zoekprofielen maken, bijvoorbeeld voor een andere regio of voor iemand anders.</small>
+      </label>
+
       <div className="onb-actions">
         <Btn full kind="yellow" onClick={finish}>Laat me vacatures zien</Btn>
       </div>
-    </div>
+    </div></div>
   )
 }

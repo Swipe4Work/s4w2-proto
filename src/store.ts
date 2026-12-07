@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { type Prefs, type Question, SLOTS, screeningFor, vacancyById } from './data'
+import { type Filters, type Question, SLOTS, autoName, emptyFilters, screeningFor, vacancyById, withDefaults } from './data'
 
-export type SearchProfile = { id: string; name: string; prefs: Prefs; notify: boolean }
+export type SearchProfile = { id: string; name: string; prefs: Filters; notify: boolean; scout: boolean }
 export type Cv = { file: string; name: string; email: string; functie: string; regio: string; skills: string[]; ervaring: string[] }
 export type Profile = {
   created: boolean
@@ -9,8 +9,6 @@ export type Profile = {
   email: string
   skills: string[]
   cv: Cv | null
-  scoutable: boolean
-  scoutProfileIds: string[]
 }
 
 export type Msg = {
@@ -49,9 +47,9 @@ export type State = {
   hintSeen: boolean
 }
 
-const KEY = 's4w2-proto-v1'
+const KEY = 's4w2-proto-v2'
 
-const emptyProfile = (): Profile => ({ created: false, name: '', email: '', skills: [], cv: null, scoutable: false, scoutProfileIds: [] })
+const emptyProfile = (): Profile => ({ created: false, name: '', email: '', skills: [], cv: null })
 const initial = (): State => ({
   onboarded: false,
   profiles: [],
@@ -124,8 +122,9 @@ const sys = (body: string, subject: string, delay: number, extra: Partial<Msg> =
 })
 
 export const actions = {
-  completeOnboarding(prefs: Prefs, cv: Cv | null) {
-    const p = { id: id(), name: 'Mijn zoekopdracht', prefs, notify: true }
+  completeOnboarding(prefs: Partial<Filters>, cv: Cv | null, name?: string) {
+    const f = withDefaults(prefs)
+    const p: SearchProfile = { id: id(), name: name?.trim() || autoName(f), prefs: f, notify: true, scout: false }
     update((s) => ({ ...s, onboarded: true, profiles: [p], activeProfileId: p.id, profile: { ...s.profile, cv, skills: cv ? cv.skills : s.profile.skills } }))
   },
   toggleSave(vid: string) {
@@ -134,9 +133,9 @@ export const actions = {
   hintSeen() {
     if (!state.hintSeen) update((s) => ({ ...s, hintSeen: true }))
   },
-  addSearchProfile(name: string, prefs: Prefs) {
-    const p = { id: id(), name, prefs, notify: true }
-    update((s) => ({ ...s, profiles: [...s.profiles, p] }))
+  addSearchProfile(name: string, prefs: Filters) {
+    const p: SearchProfile = { id: id(), name: name.trim() || autoName(prefs), prefs, notify: true, scout: false }
+    update((s) => ({ ...s, profiles: [...s.profiles, p], activeProfileId: p.id }))
     return p.id
   },
   patchSearchProfile(pid: string, patch: Partial<SearchProfile>) {
@@ -145,7 +144,7 @@ export const actions = {
   deleteSearchProfile(pid: string) {
     update((s) => {
       const profiles = s.profiles.filter((p) => p.id !== pid)
-      return { ...s, profiles, activeProfileId: s.activeProfileId === pid ? profiles[0]?.id ?? '' : s.activeProfileId, profile: { ...s.profile, scoutProfileIds: s.profile.scoutProfileIds.filter((x) => x !== pid) } }
+      return { ...s, profiles, activeProfileId: s.activeProfileId === pid ? profiles[0]?.id ?? '' : s.activeProfileId }
     })
   },
   setActive(pid: string) {
@@ -170,7 +169,7 @@ export const actions = {
       thread.push(sys(`${v.company} zoekt iemand met de volgende skills. Een paar daarvan staan nog niet in je profiel. Heb je ze wel? Voeg ze dan direct toe, dan komt je sollicitatie sterker binnen. Heb je ze niet? Geen probleem, je kunt gewoon solliciteren.`, 'Skills die ' + v.company + ' zoekt', 9000, { kind: 'skills', missing }))
     const app: Application = { id: id(), vacancyId: vid, createdAt: Date.now(), screeningDone: false, skillsDone: missing.length === 0, thread }
     update((s) => {
-      const base = s.profiles.length ? s : { ...s, profiles: [{ id: 'default', name: 'Mijn zoekopdracht', prefs: { functie: '', regio: '', afstand: 999 }, notify: true }], activeProfileId: 'default' }
+      const base = s.profiles.length ? s : { ...s, profiles: [{ id: 'default', name: 'Alle vacatures', prefs: { ...emptyFilters(), afstand: 999 }, notify: true, scout: false }], activeProfileId: 'default' }
       return { ...base, onboarded: true, saved: s.saved.filter((x) => x !== vid), apps: [app, ...s.apps] }
     })
     return app.id

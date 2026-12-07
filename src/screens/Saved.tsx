@@ -26,7 +26,7 @@ export function Saved() {
         ) : (
           <>
             <p className="muted">Je shortlist. Selecteer er 2 of 3 om ze naast elkaar te zetten.</p>
-            <div className="list">
+            <div className="list saved-grid">
               {list.map((v) => (
                 <article key={v.id} className={`vcard saved${picked.includes(v.id) ? ' picked' : ''}`}>
                   <label className="pick" aria-label={`Selecteer ${v.title}`}>

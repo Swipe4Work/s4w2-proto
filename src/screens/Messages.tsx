@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { initials, vacancyById } from '../data'
 import { type Route } from '../router'
 import { type Application, type Msg, STAGES, actions, delivered, needsAction, stage, unreadCount, useNow, useStore } from '../store'
-import { Btn, Chip, Icon, TopBar, timeAgo } from '../ui'
+import { Btn, Chip, Icon, TopBar, timeAgo, useDesktop } from '../ui'
 
-export function MessageList() {
+export function MessageList({ selected }: { selected?: string }) {
   const st = useStore()
   const now = useNow()
   const apps = [...st.apps].sort((a, b) => (delivered(b, now).at(-1)?.at ?? 0) - (delivered(a, now).at(-1)?.at ?? 0))
@@ -29,7 +29,7 @@ export function MessageList() {
               const unread = unreadCount(a, now)
               const act = needsAction(a, now)
               return (
-                <a key={a.id} className={`thread-row${unread ? ' unread' : ''}`} href={`#/berichten/${a.id}`}>
+                <a key={a.id} className={`thread-row${unread ? ' unread' : ''}${a.id === selected ? ' sel' : ''}`} href={`#/berichten/${a.id}`}>
                   <span className="avatar">{initials(v.company)}</span>
                   <span className="thread-main">
                     <span className="thread-top">
@@ -149,10 +149,10 @@ function Message({ a, m, now }: { a: Application; m: Msg; now: number }) {
   )
 }
 
-export function Thread({ route }: { route: Route }) {
+export function Thread({ aid, embedded }: { aid: string; embedded?: boolean }) {
   const st = useStore()
   const now = useNow()
-  const a = st.apps.find((x) => x.id === route.segs[1])
+  const a = st.apps.find((x) => x.id === aid)
   const [text, setText] = useState('')
   const end = useRef<HTMLDivElement>(null)
   const count = a ? delivered(a, now).length : 0
@@ -168,8 +168,9 @@ export function Thread({ route }: { route: Route }) {
 
   return (
     <>
-      <TopBar title={v.title} back="/berichten" />
+      {!embedded && <TopBar title={v.title} back="/berichten" />}
       <div className="pad thread">
+        {embedded && <h2 className="thread-title">{v.title}</h2>}
         <p className="muted center">{v.company} · {v.city}</p>
         <Stepper a={a} now={now} />
         {stage(a, now) <= 1 && (
@@ -189,5 +190,21 @@ export function Thread({ route }: { route: Route }) {
         </form>
       </div>
     </>
+  )
+}
+
+export function Messages({ route }: { route: Route }) {
+  const desktop = useDesktop()
+  const st = useStore()
+  const now = useNow()
+  const aid = route.segs[1]
+  if (!desktop) return aid ? <Thread aid={aid} /> : <MessageList />
+  const sorted = [...st.apps].sort((a, b) => (delivered(b, now).at(-1)?.at ?? 0) - (delivered(a, now).at(-1)?.at ?? 0))
+  const current = aid ?? sorted[0]?.id
+  return (
+    <div className="split">
+      <section className="split-list"><MessageList selected={current} /></section>
+      <section className="split-detail">{current ? <Thread key={current} aid={current} embedded /> : <div className="split-empty">Hier verschijnen je berichten zodra je solliciteert</div>}</section>
+    </div>
   )
 }

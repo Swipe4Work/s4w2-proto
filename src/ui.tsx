@@ -107,13 +107,13 @@ export function Meta({ v, regio }: { v: Vacancy; regio?: string }) {
   )
 }
 
-export function VacancyCard({ v, regio, compact }: { v: Vacancy; regio?: string; compact?: boolean }) {
+export function VacancyCard({ v, regio, compact, onOpen, selected }: { v: Vacancy; regio?: string; compact?: boolean; onOpen?: (id: string) => void; selected?: boolean }) {
   const st = useStore()
   const saved = st.saved.includes(v.id)
   const applied = st.apps.some((a) => a.vacancyId === v.id)
   return (
-    <article className={`vcard${compact ? ' compact' : ''}`}>
-      <a className="vcard-link" href={href('/vacature/' + v.id)}>
+    <article className={`vcard${compact ? ' compact' : ''}${selected ? ' sel' : ''}`}>
+      <a className="vcard-link" href={href('/vacature/' + v.id)} onClick={(e) => { if (onOpen) { e.preventDefault(); onOpen(v.id) } }}>
         <VacancyArt v={v} />
         <div className="vcard-body">
           <p className="kicker">{v.company} · {agoLabel(v.daysAgo)}</p>
@@ -160,7 +160,7 @@ export function ToastHost() {
   )
 }
 
-export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+export function Sheet({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: string; children: ReactNode; footer?: ReactNode }) {
   useEffect(() => {
     if (!open) return
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -170,14 +170,23 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   if (!open) return null
   return (
     <div className="sheet-wrap" onClick={onClose}>
-      <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
+      <div className="sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={title}>
         <div className="sheet-head">
           <h2>{title}</h2>
           <button className="icon-btn" aria-label="Sluiten" onClick={onClose}><Icon n="x" /></button>
         </div>
-        {children}
+        <div className="sheet-body">{children}</div>
+        {footer && <div className="sheet-foot">{footer}</div>}
       </div>
     </div>
+  )
+}
+
+const mq = typeof window !== 'undefined' ? window.matchMedia('(min-width: 1000px)') : null
+export function useDesktop() {
+  return useSyncExternalStore(
+    (cb) => { mq?.addEventListener('change', cb); return () => mq?.removeEventListener('change', cb) },
+    () => !!mq?.matches,
   )
 }
 

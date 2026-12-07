@@ -1,10 +1,12 @@
 import { useMemo, useRef, useState } from 'react'
-import { DISTANCES, type Vacancy, agoLabel, distLabel, search } from '../data'
-import { go } from '../router'
+import { DISTANCES, type Filters, type Vacancy, agoLabel, distLabel, emptyFilters, filterChips, search } from '../data'
+import { type Route, go } from '../router'
 import { actions, useStore } from '../store'
-import { Btn, Icon, Meta, TopBar, VacancyArt, toast } from '../ui'
+import { Btn, Icon, Meta, TopBar, VacancyArt, toast, useDesktop } from '../ui'
+import { Detail } from './Detail'
+import { ChipsRow, ProfileEditor } from './Filters'
 
-function SwipeCard({ v, regio, onSaved, nudge }: { v: Vacancy; regio: string; onSaved: (v: Vacancy) => void; nudge: boolean }) {
+function SwipeCard({ v, regio, onSaved, onOpen, selected, nudge }: { v: Vacancy; regio: string; onSaved: (v: Vacancy) => void; onOpen: (id: string) => void; selected: boolean; nudge: boolean }) {
   const [dx, setDx] = useState(0)
   const [phase, setPhase] = useState<'idle' | 'fly' | 'collapse'>('idle')
   const drag = useRef<{ x: number; y: number; lock: '' | 'x' | 'y'; id: number } | null>(null)
@@ -52,13 +54,13 @@ function SwipeCard({ v, regio, onSaved, nudge }: { v: Vacancy; regio: string; on
           <span>Bewaren</span>
         </div>
         <article
-          className={`vcard feed${nudge && dx === 0 ? ' nudge' : ''}`}
+          className={`vcard feed${nudge && dx === 0 ? ' nudge' : ''}${selected ? ' sel' : ''}`}
           style={{ transform: `translateX(${dx}px)`, transition: drag.current?.lock === 'x' ? 'none' : 'transform .25s var(--ease)' }}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
           onPointerCancel={() => { drag.current = null; setDx(0) }}
-          onClick={() => { if (!moved.current) go('/vacature/' + v.id) }}
+          onClick={() => { if (!moved.current) onOpen(v.id) }}
         >
           <VacancyArt v={v} tall />
           <div className="vcard-body">
@@ -80,81 +82,85 @@ function SwipeCard({ v, regio, onSaved, nudge }: { v: Vacancy; regio: string; on
   )
 }
 
-export function Feed() {
+export function Feed({ route }: { route: Route }) {
   const st = useStore()
+  const desktop = useDesktop()
   const active = st.profiles.find((p) => p.id === st.activeProfileId) ?? st.profiles[0]
-  const [picker, setPicker] = useState(false)
+  const [editing, setEditing] = useState<'edit' | 'new' | null>(null)
   const [shown, setShown] = useState(12)
-  const prefs = active?.prefs ?? { functie: '', regio: '', afstand: 999 }
+  const prefs = active?.prefs ?? emptyFilters()
 
   const list = useMemo(
     () => search(prefs).filter(({ v }) => !st.saved.includes(v.id) && !st.apps.some((a) => a.vacancyId === v.id)),
-    [prefs.functie, prefs.regio, prefs.afstand, st.saved, st.apps], // eslint-disable-line react-hooks/exhaustive-deps
+    [prefs, st.saved, st.apps],
   )
+  const selectedId = desktop ? route.q.get('v') ?? list[0]?.v.id : undefined
+  const open = (id: string) => (desktop ? go(`/feed?v=${id}`, true) : go('/vacature/' + id))
 
   function saved(v: Vacancy) {
     actions.hintSeen()
     actions.toggleSave(v.id)
     toast(`${v.title} bewaard`, { label: 'Ongedaan', run: () => actions.toggleSave(v.id) })
   }
-
   const next = DISTANCES.find((d) => d > prefs.afstand)
+  const setPrefs = (f: Filters) => active && actions.patchSearchProfile(active.id, { prefs: f })
 
   return (
-    <>
-      <TopBar
-        title="Ontdek"
-        right={<a className="top-link" href="#/bewaard"><Icon n="bookmark" size={18} />{st.saved.length}</a>}
-      />
-      <div className="feed-head">
-        <button className="profile-pill" onClick={() => setPicker(!picker)}>
-          <Icon n="sliders" size={16} />
-          <span>
-            <b>{active?.name ?? 'Mijn zoekopdracht'}</b>
-            <small>{[prefs.functie || 'Alle functies', prefs.regio, distLabel(prefs.afstand)].filter(Boolean).join(' · ')}</small>
-          </span>
-        </button>
-        {picker && (
-          <div className="picker card">
+    <div className="split">
+      <section className="split-list">
+        <TopBar title="Ontdek" right={<a className="top-link" href="#/bewaard"><Icon n="bookmark" size={18} />{st.saved.length}</a>} />
+        <div className="list-pad">
+          <div className="pills" role="tablist" aria-label="Zoekprofielen">
             {st.profiles.map((p) => (
-              <button key={p.id} className={p.id === st.activeProfileId ? 'on' : ''} onClick={() => { actions.setActive(p.id); setPicker(false) }}>
-                <b>{p.name}</b>
-                <small>{[p.prefs.functie || 'Alle functies', p.prefs.regio, distLabel(p.prefs.afstand)].join(' · ')}</small>
+              <button key={p.id} role="tab" aria-selected={p.id === active?.id} className={`pill${p.id === active?.id ? ' on' : ''}`} onClick={() => actions.setActive(p.id)}>
+                {p.name}{p.scout && <Icon n="eye" size={13} />}
               </button>
             ))}
-            <a href="#/profiel">Zoekprofielen beheren</a>
+            <button className="pill add" onClick={() => setEditing('new')}><Icon n="plus" size={14} /> Nieuw zoekprofiel</button>
           </div>
-        )}
-        {!st.hintSeen && list.length > 0 && <p className="hint"><Icon n="arrow" size={14} /> Swipe een vacature naar rechts om hem te bewaren. Niet interessant? Scroll gewoon door.</p>}
-      </div>
+          <div className="pbar-row">
+            <button className="edit-btn" onClick={() => setEditing('edit')}><Icon n="sliders" size={16} /> Zoekprofiel bewerken</button>
+            <span className="muted count">{list.length} vacatures</span>
+          </div>
+          {active && <ChipsRow value={prefs} onChange={setPrefs} />}
+          {filterChips(prefs).length === 0 && <p className="muted small-note">Dit zoekprofiel toont alle vacatures. Pas het aan om te verfijnen.</p>}
+          {!st.hintSeen && list.length > 0 && <p className="hint"><Icon n="arrow" size={14} /> {desktop ? 'Klik op een vacature voor details, of op het bookmark-icoon om te bewaren.' : 'Swipe een vacature naar rechts om hem te bewaren. Niet interessant? Scroll gewoon door.'}</p>}
+        </div>
 
-      <div className="feed-list">
-        {list.slice(0, shown).map(({ v }, i) => <SwipeCard key={v.id} v={v} regio={prefs.regio} onSaved={saved} nudge={!st.hintSeen && i === 0} />)}
+        <div className="feed-list">
+          {list.slice(0, shown).map(({ v }, i) => <SwipeCard key={v.id} v={v} regio={prefs.regio} onSaved={saved} onOpen={open} selected={v.id === selectedId} nudge={!desktop && !st.hintSeen && i === 0} />)}
 
-        {list.length === 0 && (
-          <div className="empty">
-            <span className="empty-emoji">🔍</span>
-            <h3>Je hebt alles gezien!</h3>
-            <p>Er zijn geen nieuwe vacatures meer die bij deze zoekopdracht passen.</p>
-            {next && active && (
-              <Btn kind="yellow" onClick={() => actions.patchSearchProfile(active.id, { prefs: { ...prefs, afstand: next } })}>Zoek binnen {distLabel(next)}</Btn>
-            )}
-            <Btn kind="ghost" to={`/zoeken?regio=${prefs.regio}`}>Zelf zoeken met filters</Btn>
-          </div>
-        )}
-        {list.length > shown && (
-          <div className="feed-end">
-            <p>Nog {list.length - shown} vacatures in deze zoekopdracht</p>
-            <Btn kind="yellow" onClick={() => setShown(shown + 12)}>Laad meer</Btn>
-          </div>
-        )}
-        {list.length > 0 && list.length <= shown && (
-          <div className="feed-end">
-            <p>Dat waren ze voor nu</p>
-            <Btn kind="ghost" to="/zoeken">Zelf zoeken met filters</Btn>
-          </div>
-        )}
-      </div>
-    </>
+          {list.length === 0 && (
+            <div className="empty">
+              <span className="empty-emoji">🔍</span>
+              <h3>Je hebt alles gezien!</h3>
+              <p>Er zijn geen nieuwe vacatures meer die bij dit zoekprofiel passen.</p>
+              {next && prefs.regio && active && <Btn kind="yellow" onClick={() => setPrefs({ ...prefs, afstand: next })}>Zoek binnen {distLabel(next)}</Btn>}
+              <Btn kind="ghost" onClick={() => setEditing('edit')}>Zoekprofiel aanpassen</Btn>
+            </div>
+          )}
+          {list.length > shown && (
+            <div className="feed-end">
+              <p>Nog {list.length - shown} vacatures in dit zoekprofiel</p>
+              <Btn kind="yellow" onClick={() => setShown(shown + 12)}>Laad meer</Btn>
+            </div>
+          )}
+          {list.length > 0 && list.length <= shown && (
+            <div className="feed-end">
+              <p>Dat waren ze voor nu</p>
+              <Btn kind="ghost" to="/zoeken">Zelf zoeken met filters</Btn>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {desktop && (
+        <section className="split-detail">
+          {selectedId ? <Detail key={selectedId} vid={selectedId} route={route} embedded /> : <div className="split-empty">Geen vacature geselecteerd</div>}
+        </section>
+      )}
+
+      {editing && <ProfileEditor key={editing + (active?.id ?? '')} open onClose={() => setEditing(null)} profile={editing === 'edit' ? active : null} initial={emptyFilters()} />}
+    </div>
   )
 }

@@ -1,11 +1,13 @@
 import { describe, sectorOf, vacancyById } from '../data'
+import { useEffect } from 'react'
 import { type Route, back, go } from '../router'
 import { actions, useStore } from '../store'
 import { Btn, Icon, Meta, VacancyArt, toast } from '../ui'
 
-export function Detail({ route }: { route: Route }) {
+export function Detail({ vid, route, embedded }: { vid: string; route: Route; embedded?: boolean }) {
   const st = useStore()
-  const v = vacancyById(route.segs[1])
+  const v = vacancyById(vid)
+  useEffect(() => { if (embedded) document.querySelector('.split-detail')?.scrollTo(0, 0) }, [vid, embedded])
   if (!v) return <div className="pad"><p>Vacature niet gevonden.</p><Btn to="/feed">Terug</Btn></div>
 
   const d = describe(v)
@@ -27,11 +29,12 @@ export function Detail({ route }: { route: Route }) {
   }
 
   return (
-    <div className="detail">
-      <div className="detail-top">
-        <button className="icon-btn on-art" aria-label="Terug" onClick={() => back(st.onboarded ? '/feed' : '/')}><Icon n="back" /></button>
-        <button className="icon-btn on-art" aria-label="Delen" onClick={share}><Icon n="share" /></button>
-      </div>
+    <div className={`detail${embedded ? ' embedded' : ''}`}>
+      {!embedded && (
+        <div className="detail-top">
+          <button className="icon-btn on-art" aria-label="Terug" onClick={() => back(st.onboarded ? '/feed' : '/')}><Icon n="back" /></button>
+        </div>
+      )}
       <VacancyArt v={v} tall />
       <div className="pad detail-body">
         {fromGoogle && (
@@ -82,6 +85,7 @@ export function Detail({ route }: { route: Route }) {
         <button className={`icon-btn big${saved ? ' on' : ''}`} aria-label={saved ? 'Verwijder uit bewaard' : 'Bewaar'} onClick={() => { actions.toggleSave(v.id); toast(saved ? 'Verwijderd uit bewaard' : 'Bewaard') }}>
           <Icon n="bookmark" fill={saved} />
         </button>
+        <button className="icon-btn big" aria-label="Delen" onClick={share}><Icon n="share" /></button>
         {app ? <Btn full kind="ghost" to={`/berichten/${app.id}`}>Gesolliciteerd · bekijk berichten</Btn> : <Btn full kind="yellow" onClick={() => go('/solliciteren/' + v.id)}>Solliciteer</Btn>}
       </div>
     </div>
