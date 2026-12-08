@@ -5,17 +5,18 @@ import { actions, delivered, unreadCount, useNow, useStore } from './store'
 import { VACANCIES, vacancyById } from './data'
 import { Icon, Sheet, ToastHost, toast, useBool } from './ui'
 import { Welcome } from './screens/Onboarding'
-import { Feed } from './screens/Feed'
+import { Feed } from './screens/ForYou'
 import { Search } from './screens/Search'
 import { Compare, Saved } from './screens/Saved'
 import { Detail } from './screens/Detail'
 import { Apply } from './screens/Apply'
 import { Messages } from './screens/Messages'
+import { Bell } from './screens/Notifications'
 import { ProfileScreen } from './screens/Profile'
 import { AccountModal } from './screens/ProfileBuilder'
 
 const TABS = [
-  { to: '/feed', icon: 'compass', label: 'Ontdek' },
+  { to: '/feed', icon: 'spark', label: 'Voor jou' },
   { to: '/zoeken', icon: 'search', label: 'Zoeken' },
   { to: '/bewaard', icon: 'bookmark', label: 'Bewaard' },
   { to: '/berichten', icon: 'mail', label: 'Berichten' },
@@ -44,8 +45,11 @@ function DemoSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
         <button onClick={run(() => { actions.logout(); toast('Je bent uitgelogd') })}>
           <b>Uitloggen</b><small>Terug naar de situatie zonder account</small>
         </button>
-        <button onClick={run(() => { actions.showWelcome(); go('/') })}>
-          <b>Toon welkomstvenster opnieuw</b><small>Cv uploaden en zoekprofielen laten voorstellen</small>
+        <button onClick={run(() => actions.showWelcome())}>
+          <b>Zoekprofielen laten voorstellen</b><small>Cv uploaden; staat niet meer automatisch in beeld</small>
+        </button>
+        <button onClick={run(() => { actions.resetSeen(); go('/feed') })}>
+          <b>Alles in Voor jou weer nieuw</b><small>Wis welke vacatures je al gezien hebt</small>
         </button>
         <button className="danger" onClick={run(() => actions.reset())}>
           <b>Alles resetten</b><small>Wis alle demo-data en begin opnieuw</small>
@@ -70,7 +74,7 @@ export default function App() {
     if (total > prev.current && !(root === 'berichten' && route.segs[1])) {
       const a = st.apps.find((x) => unreadCount(x, now) > 0)
       const last = a && delivered(a, now).filter((m) => m.from !== 'me').at(-1)
-      if (a && last) toast(`Nieuw bericht: ${last.subject ?? vacancyById(a.vacancyId)?.company}`, { label: 'Open', run: () => go('/berichten/' + a.id) })
+      if (a && last) toast(`Nieuw: ${last.subject ?? vacancyById(a.vacancyId)?.company}`, { label: 'Open', run: () => go('/berichten/' + a.id) })
     }
     prev.current = total
   }, [total]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -86,13 +90,13 @@ export default function App() {
   let screen
   switch (root) {
     case 'feed': screen = <Feed route={route} />; break
-    case 'zoeken': screen = <Search key={['functie', 'regio', 'afstand', 'bron'].map((k) => route.q.get(k)).join('|')} route={route} />; break
+    case 'zoeken': screen = <Search key={['functie', 'regio', 'afstand', 'bron', 'profiel'].map((k) => route.q.get(k)).join('|')} route={route} />; break
     case 'bewaard': screen = <Saved />; break
     case 'vergelijk': screen = <Compare route={route} />; break
     case 'vacature': screen = <Detail key={route.segs[1]} vid={route.segs[1]} route={route} />; break
     case 'solliciteren': screen = <Apply key={route.segs[1]} route={route} />; break
     case 'berichten': screen = <Messages route={route} />; break
-    case 'profiel': screen = <ProfileScreen />; break
+    case 'profiel': screen = <ProfileScreen route={route} />; break
     default: screen = null
   }
 
@@ -101,7 +105,7 @@ export default function App() {
     <div className={`app root-${root || 'home'}${tabsHidden ? ' no-tabs' : ''}`}>
       {(
         <header className="site-head">
-          <a className="site-logo" href={href('/feed')} aria-label="Swipe4Work, naar Ontdek"><img src={logo} alt="Swipe4Work" /></a>
+          <a className="site-logo" href={href('/feed')} aria-label="Swipe4Work, naar Voor jou"><img src={logo} alt="Swipe4Work" /></a>
           <nav aria-label="Hoofdmenu">
             {TABS.map((t) => (
               <a key={t.to} href={href(t.to)} className={root === t.to.slice(1) ? 'on' : ''}>
@@ -112,6 +116,7 @@ export default function App() {
             ))}
           </nav>
           <div className="head-account">
+            <Bell className="bell-head" />
             {st.profile.created ? (
               <a href={href('/profiel')} className="who" title="Mijn account"><span className="avatar">{st.profile.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>{st.profile.name.split(' ')[0]}</a>
             ) : (
@@ -138,8 +143,9 @@ export default function App() {
           ))}
         </nav>
       )}
+      <Bell className="bell-fab" />
       <button className="demo-fab" aria-label="Demo-opties" onClick={openDemo}><Icon n="gear" size={16} /> Demo</button>
-      {['feed', 'zoeken'].includes(root) && !route.q.get('bron') && !st.welcomeSeen && <Welcome />}
+      {st.welcomeOpen && <Welcome />}
       <AccountModal open={!!auth} start={auth ?? 'register'} onClose={() => setAuth(null)} onDone={() => toast('Welkom bij Swipe4Work')} title={auth === 'login' ? 'Inloggen' : 'Maak je account aan'} />
       <ToastHost />
       <DemoSheet open={demo} onClose={closeDemo} />

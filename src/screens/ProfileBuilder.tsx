@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { suggestSkills } from '../data'
-import { actions, useStore } from '../store'
-import { Btn, Chip, Icon, Modal } from '../ui'
-import { DEMO_CV } from './Onboarding'
+import { DEMO_CV, actions, useStore } from '../store'
+import { Btn, Chip, Icon, Modal, toast } from '../ui'
 
 /** Profiel aanmaken "wanneer het pas echt nodig is": naam, e-mail en skills. */
 export function ProfileBuilder({ onDone, cta }: { onDone: () => void; cta: string }) {
@@ -32,7 +31,7 @@ export function ProfileBuilder({ onDone, cta }: { onDone: () => void; cta: strin
       setName(DEMO_CV.name)
       setEmail(DEMO_CV.email)
       setSkills([...new Set([...skills, ...DEMO_CV.skills])])
-      actions.patchProfile({ cv: DEMO_CV })
+      actions.importCv(DEMO_CV)
     }, 1200)
   }
   function save() {
@@ -161,5 +160,28 @@ export function AccountModal({ open, onClose, onDone, title = 'Maak je account a
         ? <ProfileBuilder cta={cta} onDone={() => { onDone(); onClose() }} />
         : <AuthForm start={start} cta={cta} onDone={() => { onDone(); onClose() }} />}
     </Modal>
+  )
+}
+
+/** Zachte aansporing om een account te maken, met uitleg waarom (lokaal opslaan is kwetsbaar). */
+export function AccountNudge({ title, children, compact }: { title: string; children: React.ReactNode; compact?: boolean }) {
+  const created = useStore().profile.created
+  const [mode, setMode] = useState<'register' | 'login' | null>(null)
+  if (created) return null
+  return (
+    <>
+      <aside className={`nudge-account${compact ? ' compact' : ''}`}>
+        <span className="na-ico"><Icon n="lock" size={20} /></span>
+        <div className="na-text">
+          <h3>{title}</h3>
+          <p>{children}</p>
+        </div>
+        <div className="na-btns">
+          <button className="btn btn-primary small" onClick={() => setMode('register')}><span>Account maken</span><i className="btn-arrow"><Icon n="arrow" size={14} /></i></button>
+          <button className="link" onClick={() => setMode('login')}>Inloggen</button>
+        </div>
+      </aside>
+      <AccountModal open={!!mode} start={mode ?? 'register'} onClose={() => setMode(null)} onDone={() => toast('Welkom bij Swipe4Work')} title={mode === 'login' ? 'Inloggen' : 'Maak je account aan'} />
+    </>
   )
 }

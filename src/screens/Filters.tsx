@@ -150,7 +150,7 @@ export function ProfileEditor({ open, onClose, profile, initial, onSaved }: { op
       const id = actions.addSearchProfile(finalName, prefs)
       actions.patchSearchProfile(id, { notify, scout })
     }
-    toast(editing ? 'Zoekprofiel opgeslagen' : `Zoekprofiel "${finalName}" opgeslagen`, editing ? undefined : { label: 'Bekijk in Ontdek', run: () => go('/feed') })
+    toast(editing ? 'Zoekprofiel opgeslagen' : `Zoekprofiel "${finalName}" opgeslagen`, editing ? undefined : { label: 'Bekijk Voor jou', run: () => go('/feed') })
     onSaved?.()
     onClose()
   }
@@ -192,7 +192,7 @@ export function NoProfile({ compact }: { compact?: boolean }) {
     <div className={`noprofile${compact ? ' compact' : ''}`}>
       <span className="empty-emoji">🎯</span>
       <h2>Wat is een zoekprofiel?</h2>
-      <p>Een zoekprofiel is een opgeslagen zoekopdracht. Je geeft het een naam en kiest wat je zoekt: functie, regio, afstand, salaris en uren. Wij tonen daarna de passende vacatures in <b>Ontdek</b> en melden het als er nieuwe bijkomen.</p>
+      <p>Een zoekprofiel is een opgeslagen zoekopdracht. Je geeft het een naam en kiest wat je zoekt: functie, regio, afstand, salaris en uren. Wij tonen daarna de passende vacatures in <b>Voor jou</b> en melden het als er nieuwe bijkomen.</p>
       <ul className="np-points">
         <li><b>Meerdere profielen</b><span>Voor jezelf op een andere locatie, of voor iemand anders.</span></li>
         <li><b>Meldingen per profiel</b><span>Je bepaalt zelf voor welk profiel je een seintje wilt.</span></li>

@@ -21,7 +21,7 @@ export function Apply({ route }: { route: Route }) {
 
   return (
     <>
-      <TopBar title={step === 'sent' ? 'Verstuurd' : 'Solliciteren'} back={step === 'sent' ? false : '/vacature/' + v.id} />
+      <TopBar title={step === 'sent' ? 'Bijna klaar' : 'Solliciteren'} back={step === 'sent' ? false : '/vacature/' + v.id} />
       <div className="pad">
         <div className="apply-for">
           <VacancyArt v={v} />
@@ -49,23 +49,24 @@ export function Apply({ route }: { route: Route }) {
               <p><b>{st.profile.name}</b> · {st.profile.skills.slice(0, 4).join(', ') || 'geen skills'}{st.profile.skills.length > 4 ? ` +${st.profile.skills.length - 4}` : ''}</p>
               <p className="muted small-note">Pas als je compleet bent, wordt je sollicitatie aan de werkgever getoond.</p>
             </div>
+            <div className="banner warn"><Icon n="lock" size={16} /><span><b>Je sollicitatie is pas verstuurd als je de vragen hebt beantwoord.</b> Swipen start de sollicitatie, het beantwoorden maakt hem af.</span></div>
             <h3>Wat gebeurt er hierna?</h3>
             <ol className="steps">
-              <li><b>Wij vragen je door.</b> Je krijgt een bericht met een paar korte vragen over {sectorOf(v).short.toLowerCase()} en jouw situatie.</li>
+              <li><b>Je beantwoordt een paar vragen.</b> Je krijgt een bericht met een paar korte vragen over {sectorOf(v).short.toLowerCase()} en jouw situatie.</li>
               <li><b>Je vult je skills aan.</b> We laten zien welke skills {v.company} zoekt en welke je nog mist.</li>
-              <li><b>De werkgever krijgt een complete sollicitatie.</b> Zij hoeven niets meer na te vragen en reageren daardoor sneller.</li>
+              <li><b>Dan pas wordt je sollicitatie verstuurd.</b> De werkgever krijgt een complete sollicitatie, hoeft niets na te vragen en reageert daardoor sneller.</li>
             </ol>
-            <div className="confirm-slot"><SwipeToConfirm label="Swipe om te versturen" onDone={submit} /></div>
+            <div className="confirm-slot"><SwipeToConfirm label="Swipe om te starten" onDone={submit} /></div>
           </>
         )}
 
         {step === 'sent' && (
           <div className="sent">
-            <span className="sent-emoji">🎉</span>
-            <h2>Je sollicitatie is onderweg!</h2>
-            <p className="lead-sm">Binnen een paar seconden krijg je een eerste bericht van ons met een paar vragen. Beantwoord ze nu, dan ligt je sollicitatie complet bij {v.company}.</p>
-            <Btn full kind="yellow" onClick={() => go('/berichten/' + sent, true)}>Naar mijn berichten</Btn>
-            <Btn full kind="ghost" arrow={false} onClick={() => go('/feed', true)}>Verder swipen</Btn>
+            <span className="sent-emoji">📝</span>
+            <h2>Je sollicitatie is gestart, maar nog niet verstuurd</h2>
+            <p className="lead-sm">Beantwoord nu de vragen van {v.company}. Zodra je klaar bent wordt je sollicitatie verstuurd en zie je dat in je status. Je vindt dit altijd terug onder Berichten.</p>
+            <Btn full kind="yellow" onClick={() => go('/berichten/' + sent, true)}>Vragen beantwoorden</Btn>
+            <Btn full kind="ghost" arrow={false} onClick={() => go('/feed', true)}>Later afronden, terug naar Voor jou</Btn>
           </div>
         )}
       </div>

@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { COMPANIES, FUNCTIES, emptyFilters, filterChips, search } from '../data'
-import { go } from '../router'
+import { type Route, go } from '../router'
 import { type SearchProfile, actions, useStore } from '../store'
 import { Btn, Chip, Icon, Switch, TopBar, toast } from '../ui'
 import { NoProfile, ProfileEditor } from './Filters'
-import { AccountModal } from './ProfileBuilder'
+import { AccountModal, AccountNudge } from './ProfileBuilder'
+import { CvTab } from './Cv'
 
 function ProfileCard({ sp, active, onEdit }: { sp: SearchProfile; active: boolean; onEdit: () => void }) {
   const st = useStore()
@@ -16,7 +17,7 @@ function ProfileCard({ sp, active, onEdit }: { sp: SearchProfile; active: boolea
       <div className="sp-top">
         <div>
           <h3>{sp.name}</h3>
-          <p className="muted">{count} vacatures{active ? ' · actief in Ontdek' : ''}</p>
+          <p className="muted">{count} vacatures{active ? ' · actief in Voor jou' : ''}</p>
         </div>
         <button className="edit-btn" onClick={onEdit}><Icon n="sliders" size={16} /> Bewerken</button>
       </div>
@@ -33,15 +34,19 @@ function ProfileCard({ sp, active, onEdit }: { sp: SearchProfile; active: boolea
           toast(v ? 'Werkgevers kunnen je nu (anoniem) vinden voor dit zoekprofiel' : 'Scouting uit voor dit zoekprofiel')
         }} />
       </div>
-      {!active && <Btn kind="ghost" small arrow={false} onClick={() => { actions.setActive(sp.id); go('/feed') }}>Bekijk vacatures</Btn>}
+      <Btn kind="ghost" small arrow={false} onClick={() => { actions.setActive(sp.id); go('/zoeken?profiel=' + sp.id) }}>Bekijk alle vacatures</Btn>
       <AccountModal open={building} onClose={() => setBuilding(false)} onDone={() => { actions.patchSearchProfile(sp.id, { scout: true }); toast('Werkgevers kunnen je nu (anoniem) vinden voor dit zoekprofiel') }} title="Eerst even een account" intro="Om gescout te kunnen worden hebben we een account nodig. Je naam blijft verborgen voor werkgevers tot jij reageert." cta="Account maken en scouting aan" />
     </article>
   )
 }
 
-export function ProfileScreen() {
+type Tab = 'cv' | 'zoek' | 'instellingen'
+const TABS: [Tab, string][] = [['cv', 'Mijn cv'], ['zoek', 'Zoekprofielen'], ['instellingen', 'Instellingen']]
+
+export function ProfileScreen({ route }: { route: Route }) {
   const st = useStore()
   const p = st.profile
+  const [tab, setTab] = useState<Tab>(() => (TABS.some(([t]) => t === route.q.get('tab')) ? (route.q.get('tab') as Tab) : 'cv'))
   const [editAccount, setEditAccount] = useState(false)
   const [loginOpen, setLoginOpen] = useState(false)
   const [editor, setEditor] = useState<string | 'new' | null>(null)
@@ -49,49 +54,65 @@ export function ProfileScreen() {
   return (
     <>
       <TopBar title="Profiel" />
-      <div className="pad">
-        {st.profiles.length === 0 ? (
-          <NoProfile compact />
-        ) : (
-          <>
-            <h2 className="section-h first">Zoekprofielen</h2>
-            <p className="muted">Elk zoekprofiel heeft een eigen naam en filters, en je stelt per zoekprofiel in of je meldingen wilt en of werkgevers je mogen scouten. Handig voor jezelf op verschillende locaties, of voor iemand anders.</p>
-            <div className="sp-grid">
-              {st.profiles.map((sp) => <ProfileCard key={sp.id} sp={sp} active={sp.id === st.activeProfileId} onEdit={() => setEditor(sp.id)} />)}
-            </div>
-            <Btn kind="yellow" onClick={() => setEditor('new')}>Nieuw zoekprofiel</Btn>
+      <div className="pad profile-page">
+        <div className="ptabs" role="tablist">
+          {TABS.map(([t, l]) => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{l}</button>)}
+        </div>
 
+        {tab === 'cv' && (
+          <>
+            <AccountNudge compact title="Zet je cv veilig met een account">
+              Je cv staat nu alleen op dit apparaat. Met een account raak je niets kwijt en kun je solliciteren.
+            </AccountNudge>
+            <CvTab />
           </>
         )}
 
-        <h2 className="section-h">Blokkeerlijst</h2>
-        <BlockList />
-
-        <h2 className="section-h">Mijn account</h2>
-        <section className="card">
-          {p.created ? (
-            <>
-              <div className="me-row">
-                <span className="avatar big">{p.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>
-                <div><h3>{p.name}</h3><p className="muted">{p.email}</p></div>
-              </div>
-              <div className="chips">{p.skills.map((s) => <Chip key={s}>{s}</Chip>)}</div>
-              <div className="btn-row">
-                <Btn kind="ghost" arrow={false} small onClick={() => setEditAccount(true)}>Gegevens aanpassen</Btn>
-                <button className="link" onClick={() => { actions.logout(); toast('Je bent uitgelogd') }}>Uitloggen</button>
-              </div>
-            </>
+        {tab === 'zoek' && (
+          st.profiles.length === 0 ? (
+            <NoProfile compact />
           ) : (
             <>
-              <h3>Je bent niet ingelogd</h3>
-              <p className="muted">Zoeken en vacatures bewaren kan zonder account. Een account heb je nodig om te solliciteren, om gescout te worden en om slimme zoekprofielen uit je cv te laten maken.</p>
-              <div className="btn-row">
-                <Btn kind="primary" small onClick={() => setEditAccount(true)}>Account maken</Btn>
-                <button className="link" onClick={() => setLoginOpen(true)}>Inloggen</button>
+              <p className="muted">Elk zoekprofiel heeft een eigen naam en filters, en je stelt per zoekprofiel in of je meldingen wilt en of werkgevers je mogen scouten. Nieuwe vacatures die passen zie je in <b>Voor jou</b>.</p>
+              <div className="sp-grid">
+                {st.profiles.map((sp) => <ProfileCard key={sp.id} sp={sp} active={sp.id === st.activeProfileId} onEdit={() => setEditor(sp.id)} />)}
               </div>
+              <Btn kind="yellow" onClick={() => setEditor('new')}>Nieuw zoekprofiel</Btn>
             </>
-          )}
-        </section>
+          )
+        )}
+
+        {tab === 'instellingen' && (
+          <>
+            <h2 className="section-h first">Blokkeerlijst</h2>
+            <BlockList />
+
+            <h2 className="section-h">Mijn account</h2>
+            <section className="card">
+              {p.created ? (
+                <>
+                  <div className="me-row">
+                    <span className="avatar big">{p.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>
+                    <div><h3>{p.name}</h3><p className="muted">{p.email}</p></div>
+                  </div>
+                  <div className="btn-row">
+                    <Btn kind="ghost" arrow={false} small onClick={() => setEditAccount(true)}>Gegevens aanpassen</Btn>
+                    <button className="link" onClick={() => { actions.logout(); toast('Je bent uitgelogd') }}>Uitloggen</button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h3>Je bent niet ingelogd</h3>
+                  <p className="muted">Zoeken en vacatures bewaren kan zonder account, maar alles staat dan alleen op dit apparaat. Een account heb je nodig om te solliciteren, om gescout te worden en om je gegevens op meerdere apparaten te gebruiken.</p>
+                  <div className="btn-row">
+                    <Btn kind="primary" small onClick={() => setEditAccount(true)}>Account maken</Btn>
+                    <button className="link" onClick={() => setLoginOpen(true)}>Inloggen</button>
+                  </div>
+                </>
+              )}
+            </section>
+          </>
+        )}
       </div>
 
       <AccountModal open={editAccount} onClose={() => setEditAccount(false)} onDone={() => toast('Profiel opgeslagen')} title={p.created ? 'Mijn gegevens' : 'Maak je account aan'} intro={p.created ? undefined : 'Je naam en e-mailadres zijn voor werkgevers pas zichtbaar als je solliciteert.'} cta={p.created ? 'Opslaan' : 'Account maken'} />

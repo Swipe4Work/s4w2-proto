@@ -2,13 +2,57 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { type Blocklist, type Filters, type Question, SLOTS, autoName, screeningFor, setBlocklist, vacancyById, withDefaults } from './data'
 
 export type SearchProfile = { id: string; name: string; prefs: Filters; notify: boolean; scout: boolean }
-export type Cv = { file: string; name: string; email: string; functie: string; regio: string; skills: string[]; ervaring: string[]; woonplaats: string; huidigeBaan: string; opleiding: string; eerder: string }
+export type Job = { id: string; functie: string; bedrijf: string; plaats: string; van: string; tot: string; omschrijving: string }
+export type Edu = { id: string; opleiding: string; instelling: string; van: string; tot: string; diploma: boolean }
+export type Taal = { taal: string; niveau: string }
+export type Cv = {
+  file: string; name: string; email: string; functie: string; regio: string; skills: string[]; ervaring: string[]; woonplaats: string; huidigeBaan: string; opleiding: string; eerder: string
+  telefoon?: string; samenvatting?: string; werk?: Omit<Job, 'id'>[]; opleidingen?: Omit<Edu, 'id'>[]; talen?: Taal[]; cursussen?: string[]; rijbewijs?: string
+}
 export type Profile = {
   created: boolean
   name: string
   email: string
   skills: string[]
   cv: Cv | null
+  headline: string
+  summary: string
+  phone: string
+  city: string
+  rijbewijs: string
+  werk: Job[]
+  opleidingen: Edu[]
+  talen: Taal[]
+  cursussen: string[]
+}
+
+export const DEMO_CV: Cv = {
+  file: 'cv-sam-jansen.pdf',
+  name: 'Sam Jansen',
+  email: 'sam.jansen@example.nl',
+  telefoon: '06 12 34 56 78',
+  functie: 'Marketing medewerker',
+  regio: 'Groningen',
+  woonplaats: 'Groningen',
+  huidigeBaan: 'Marketing medewerker bij Studio Noord',
+  opleiding: 'HBO Communicatie',
+  eerder: 'Stagiair communicatie bij Gemeente Haren',
+  skills: ['Social media', 'Copywriting', 'Canva', 'SEO', 'Google Analytics', 'Mailchimp'],
+  ervaring: ['Marketing medewerker · Studio Noord (2021–nu)', 'Stagiair communicatie · Gemeente Haren (2020)'],
+  samenvatting: 'Creatieve marketeer met ruim drie jaar ervaring bij een klein bureau in het Noorden. Ik bedenk campagnes, schrijf teksten die gelezen worden en meet wat werkt. Op zoek naar een team waar ik mag groeien richting merkstrategie.',
+  werk: [
+    { functie: 'Marketing medewerker', bedrijf: 'Studio Noord', plaats: 'Groningen', van: '2021', tot: 'nu', omschrijving: 'Social media en e-mailcampagnes voor 12 klanten, wekelijkse rapportage in Google Analytics en het onderhouden van de contentkalender.' },
+    { functie: 'Marketing stagiair', bedrijf: 'Pixelboer', plaats: 'Groningen', van: '2020', tot: '2021', omschrijving: 'Meegewerkt aan de lancering van een webshop en teksten geschreven voor landingspagina’s.' },
+    { functie: 'Stagiair communicatie', bedrijf: 'Gemeente Haren', plaats: 'Haren', van: '2019', tot: '2020', omschrijving: 'Nieuwsbrieven, persberichten en de gemeentelijke socialmediakanalen.' },
+    { functie: 'Medewerker bediening', bedrijf: 'Koffiehuis De Bonenbak', plaats: 'Groningen', van: '2017', tot: '2020', omschrijving: 'Bijbaan naast mijn studie, in het weekend en tijdens vakanties.' },
+  ],
+  opleidingen: [
+    { opleiding: 'HBO Communicatie', instelling: 'Hanzehogeschool Groningen', van: '2016', tot: '2020', diploma: true },
+    { opleiding: 'Havo, profiel Cultuur & Maatschappij', instelling: 'Werkman College', van: '2011', tot: '2016', diploma: true },
+  ],
+  talen: [{ taal: 'Nederlands', niveau: 'Moedertaal' }, { taal: 'Engels', niveau: 'Vloeiend' }, { taal: 'Duits', niveau: 'Basis' }],
+  cursussen: ['Google Analytics 4 (certificaat, 2022)', 'Copywriting voor het web (2021)'],
+  rijbewijs: 'B',
 }
 
 export type Msg = {
@@ -45,7 +89,10 @@ export type State = {
   saved: string[]
   apps: Application[]
   hintSeen: boolean
-  welcomeSeen: boolean
+  /** Alleen op verzoek: het cv-venster waarmee zoekprofielen worden voorgesteld. Wordt niet bewaard. */
+  welcomeOpen: boolean
+  /** Vacatures die je in 'Voor jou' al hebt gezien. */
+  seen: string[]
   /** Tijdelijke (nog niet opgeslagen) filters per zoekprofiel; sleutel '__search' is de zoekpagina. */
   drafts: Record<string, Filters>
   blocked: Blocklist
@@ -53,7 +100,7 @@ export type State = {
 
 const KEY = 's4w2-proto-v2'
 
-const emptyProfile = (): Profile => ({ created: false, name: '', email: '', skills: [], cv: null })
+const emptyProfile = (): Profile => ({ created: false, name: '', email: '', skills: [], cv: null, headline: '', summary: '', phone: '', city: '', rijbewijs: '', werk: [], opleidingen: [], talen: [], cursussen: [] })
 const initial = (): State => ({
   onboarded: true,
   profiles: [],
@@ -62,10 +109,32 @@ const initial = (): State => ({
   saved: [],
   apps: [],
   hintSeen: false,
-  welcomeSeen: false,
+  welcomeOpen: false,
+  seen: [],
   drafts: {},
   blocked: { companies: [], functies: [] },
 })
+
+/** Vult lege profielvelden vanuit een ingelezen cv; wat de gebruiker al heeft ingevuld blijft staan. */
+export function fillFromCv(p: Profile, cv: Cv): Profile {
+  const jid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
+  return {
+    ...p,
+    cv,
+    name: p.name || cv.name,
+    email: p.email || cv.email,
+    skills: [...new Set([...p.skills, ...cv.skills])],
+    headline: p.headline || cv.huidigeBaan,
+    summary: p.summary || cv.samenvatting || '',
+    phone: p.phone || cv.telefoon || '',
+    city: p.city || cv.woonplaats,
+    rijbewijs: p.rijbewijs || cv.rijbewijs || '',
+    werk: p.werk.length ? p.werk : (cv.werk ?? []).map((w) => ({ ...w, id: jid() })),
+    opleidingen: p.opleidingen.length ? p.opleidingen : (cv.opleidingen ?? []).map((o) => ({ ...o, id: jid() })),
+    talen: p.talen.length ? p.talen : cv.talen ?? [],
+    cursussen: p.cursussen.length ? p.cursussen : cv.cursussen ?? [],
+  }
+}
 
 function load(): State {
   try {
@@ -73,7 +142,9 @@ function load(): State {
     if (raw) {
       const parsed = JSON.parse(raw)
       const merged: State = { ...initial(), ...parsed }
-      if (parsed.welcomeSeen === undefined) merged.welcomeSeen = !!parsed.onboarded // bestaande gebruikers zien het welkomstvenster niet opnieuw
+      merged.welcomeOpen = false
+      merged.profile = { ...emptyProfile(), ...parsed.profile }
+      if (merged.profile.cv && !merged.profile.werk.length) merged.profile = fillFromCv(merged.profile, merged.profile.cv.file === DEMO_CV.file ? DEMO_CV : merged.profile.cv)
       // het oude standaardprofiel "Alle vacatures" bestaat niet meer
       merged.profiles = merged.profiles.filter((p) => p.id !== 'default')
       if (!merged.profiles.some((p) => p.id === merged.activeProfileId)) merged.activeProfileId = merged.profiles[0]?.id ?? ''
@@ -127,14 +198,49 @@ export const delivered = (a: Application, now: number) => a.thread.filter((m) =>
 export const needsAction = (a: Application, now: number) => delivered(a, now).some((m) => !m.done && (m.kind === 'screening' || m.kind === 'skills' || m.kind === 'invite') && m.from !== 'me')
 export const unreadCount = (a: Application, now: number) => delivered(a, now).filter((m) => m.from !== 'me' && !m.read).length
 
-/** 0 Verstuurd · 1 Aanvullen · 2 Bij werkgever · 3 Gesprek */
+/** 1 Vragen beantwoorden (nog niet verstuurd) · 2 Verstuurd naar werkgever · 3 Uitnodiging / gesprek */
 export function stage(a: Application, now: number) {
   const d = delivered(a, now)
   if (d.some((m) => m.kind === 'invite')) return 3
   if (d.some((m) => m.from === 'system' && m.subject === 'Sollicitatie compleet')) return 2
   return 1
 }
-export const STAGES = ['Verstuurd', 'Aanvullen', 'Bij werkgever', 'Gesprek']
+export const STAGES = ['Gestart', 'Vragen beantwoorden', 'Verstuurd naar werkgever', 'Gesprek']
+
+/** Aantal onderdelen (vragen, skills) dat je nog moet afronden voordat de sollicitatie wordt verstuurd. */
+export const openTasks = (a: Application, now: number) => delivered(a, now).filter((m) => !m.done && (m.kind === 'screening' || m.kind === 'skills')).length
+export const invitePending = (a: Application, now: number) => delivered(a, now).some((m) => m.kind === 'invite' && !m.done)
+
+export type Status = { label: string; hint: string; tone: 'todo' | 'sent' | 'invite' | 'done' }
+export function statusOf(a: Application, now: number): Status {
+  const s = stage(a, now)
+  const open = openTasks(a, now)
+  const company = vacancyById(a.vacancyId)?.company ?? 'de werkgever'
+  if (s === 1) return { label: 'Nog niet verstuurd', tone: 'todo', hint: open > 0 ? `Beantwoord eerst ${open === 1 ? 'nog 1 onderdeel' : `nog ${open} onderdelen`}. Pas daarna ziet ${company} je sollicitatie.` : 'Er komt nog een bericht met vragen binnen. Pas daarna wordt je sollicitatie verstuurd.' }
+  if (s === 2) return { label: 'Verstuurd naar werkgever', tone: 'sent', hint: `${company} bekijkt je sollicitatie. Je hoort snel van ze.` }
+  if (invitePending(a, now)) return { label: 'Uitnodiging: kies een moment', tone: 'invite', hint: `${company} wil kennismaken. Kies een moment dat jou past.` }
+  return { label: 'Gesprek gepland', tone: 'done', hint: `Je afspraak met ${company} staat.` }
+}
+
+export type Notif = { id: string; tone: 'todo' | 'info' | 'warn'; title: string; text: string; to: string; at: number }
+/** Meldingen voor het belletje: acties die op jou wachten, nieuwe berichten en de account-hint. */
+export function notifications(st: State, now: number): Notif[] {
+  const out: Notif[] = []
+  for (const a of st.apps) {
+    const v = vacancyById(a.vacancyId)!
+    const d = delivered(a, now)
+    const s = statusOf(a, now)
+    if (s.tone === 'todo' && openTasks(a, now) > 0) out.push({ id: a.id, tone: 'todo', title: `${v.title} is nog niet verstuurd`, text: s.hint, to: '/berichten/' + a.id, at: d.at(-1)?.at ?? a.createdAt })
+    else if (s.tone === 'invite') out.push({ id: a.id, tone: 'todo', title: `Uitnodiging van ${v.company}`, text: 'Kies een moment voor een kennismaking.', to: '/berichten/' + a.id, at: d.at(-1)?.at ?? a.createdAt })
+    else if (unreadCount(a, now) > 0) {
+      const last = d.filter((m) => m.from !== 'me' && !m.read).at(-1)
+      out.push({ id: a.id, tone: 'info', title: `Nieuw bericht van ${v.company}`, text: last?.subject ?? v.title, to: '/berichten/' + a.id, at: last?.at ?? a.createdAt })
+    }
+  }
+  out.sort((x, y) => (x.tone === y.tone ? y.at - x.at : x.tone === 'todo' ? -1 : 1))
+  if (!st.profile.created && (st.saved.length > 0 || st.profiles.length > 0)) out.push({ id: 'account', tone: 'warn', title: 'Je gegevens staan alleen op dit apparaat', text: 'Maak een account om je bewaarde vacatures en zoekprofielen veilig te houden.', to: '/bewaard', at: 0 })
+  return out
+}
 
 // Acties ------------------------------------------------------------------
 
@@ -148,10 +254,10 @@ export const actions = {
     const added: SearchProfile[] = list.map((x) => ({ id: id(), name: x.name.trim() || autoName(x.prefs), prefs: withDefaults(x.prefs), notify: true, scout: false }))
     update((s) => ({
       ...s,
-      welcomeSeen: true,
+      welcomeOpen: false,
       profiles: [...s.profiles, ...added],
       activeProfileId: added[0]?.id ?? s.activeProfileId,
-      profile: { ...s.profile, cv: cv ?? s.profile.cv, skills: cv ? [...new Set([...s.profile.skills, ...cv.skills])] : s.profile.skills },
+      profile: cv ? fillFromCv(s.profile, cv) : s.profile,
     }))
   },
   setDraft(key: string, f: Filters | null) {
@@ -174,10 +280,21 @@ export const actions = {
     update((s) => ({ ...s, blocked: { ...s.blocked, [kind]: s.blocked[kind].filter((x) => x !== value) } }))
   },
   dismissWelcome() {
-    update((s) => ({ ...s, welcomeSeen: true }))
+    update((s) => ({ ...s, welcomeOpen: false }))
   },
   showWelcome() {
-    update((s) => ({ ...s, welcomeSeen: false }))
+    update((s) => ({ ...s, welcomeOpen: true }))
+  },
+  /** Cv ingelezen (gesimuleerd): vult het profiel aan. */
+  importCv(cv: Cv) {
+    update((s) => ({ ...s, profile: fillFromCv(s.profile, cv) }))
+  },
+  markSeen(ids: string[]) {
+    const fresh = ids.filter((x) => !state.seen.includes(x))
+    if (fresh.length) update((s) => ({ ...s, seen: [...s.seen, ...fresh] }))
+  },
+  resetSeen() {
+    update((s) => ({ ...s, seen: [] }))
   },
   toggleSave(vid: string) {
     update((s) => ({ ...s, saved: s.saved.includes(vid) ? s.saved.filter((x) => x !== vid) : [vid, ...s.saved] }))
@@ -228,7 +345,7 @@ export const actions = {
     const missing = v.skills.filter((sk) => !have.includes(sk.toLowerCase()))
     const first = state.profile.name.split(' ')[0] || 'daar'
     const thread: Msg[] = [
-      sys(`Hoi ${first}, je sollicitatie voor ${v.title} bij ${v.company} is binnen. Zonder cv of motivatiebrief, dat hoeft hier niet.\n\nVoordat ${v.company} ernaar kijkt, vragen wij je nog een paar dingen. Dat scheelt hen tijd, en jou een hoop heen-en-weer. Je ontvangt zo meteen een bericht met een paar korte vragen.`, 'Sollicitatie ontvangen', 0),
+      sys(`Hoi ${first}, je sollicitatie voor ${v.title} bij ${v.company} is gestart, maar nog niet verstuurd. Zonder cv of motivatiebrief, dat hoeft hier niet.\n\nBeantwoord eerst een paar korte vragen. Pas daarna ziet ${v.company} je sollicitatie. Dat scheelt hen tijd, en jou een hoop heen-en-weer.`, 'Sollicitatie gestart', 0),
       sys(`${v.company} wil graag een paar dingen weten die niet in je profiel staan. Beantwoord ze rustig, het zijn er ${screeningFor(v).length}.`, 'Een paar vragen van ' + v.company, 4000, { kind: 'screening', questions: screeningFor(v) }),
     ]
     if (missing.length)
@@ -244,7 +361,7 @@ export const actions = {
     patchApp(aid, (a) => {
       const v = vacancyById(a.vacancyId)!
       const thread = a.thread.map((m) => (m.id === mid ? { ...m, done: true, answers } : m))
-      thread.push({ id: id(), from: 'me', who: 'Jij', at: Date.now(), subject: 'Re: ' + (thread.find((m) => m.id === mid)?.subject ?? ''), body: 'Mijn antwoorden staan hierboven.', kind: 'text', read: true })
+      thread.push({ id: id(), from: 'me', who: 'Jij', at: Date.now(), subject: 'Je hebt de vragen beantwoord', body: 'Je antwoorden zijn bewaard bij je sollicitatie.', kind: 'text', read: true })
       void v
       return { ...a, screeningDone: true, thread }
     })
@@ -257,7 +374,7 @@ export const actions = {
       skillsDone: true,
       thread: [
         ...a.thread.map((m) => (m.id === mid ? { ...m, done: true, answers: { added: added.join(', ') } } : m)),
-        { id: id(), from: 'me', who: 'Jij', at: Date.now(), body: added.length ? `Toegevoegd aan mijn profiel: ${added.join(', ')}.` : 'Ik laat mijn profiel zoals het is.', kind: 'text', read: true },
+        { id: id(), from: 'me', who: 'Jij', at: Date.now(), subject: 'Skills afgerond', body: added.length ? `Toegevoegd aan je profiel: ${added.join(', ')}.` : 'Je laat je profiel zoals het is.', kind: 'text', read: true },
       ],
     }))
     completeIfReady(aid)
@@ -269,7 +386,7 @@ export const actions = {
         ...a,
         thread: [
           ...a.thread.map((m) => (m.id === mid ? { ...m, done: true, chosen: slot } : m)),
-          { id: id(), from: 'me', who: 'Jij', at: Date.now(), body: `${slot} past mij goed.`, kind: 'text', read: true },
+          { id: id(), from: 'me', who: 'Jij', at: Date.now(), subject: 'Moment gekozen', body: `Je hebt ${slot.toLowerCase()} gekozen.`, kind: 'text', read: true },
           { id: id(), from: 'employer', who: `${v.contact} · ${v.company}`, at: Date.now() + 3500, subject: 'Afspraak bevestigd', body: `Top, genoteerd voor ${slot.toLowerCase()}. Je kunt gewoon binnenlopen bij ons kantoor in ${v.city}, vraag bij de ingang naar ${v.contact.split(' ')[0]}. We zetten de koffie alvast klaar. Tot dan!`, kind: 'text', read: false },
         ],
       }
@@ -326,7 +443,7 @@ function completeIfReady(aid: string) {
     ...x,
     thread: [
       ...x.thread,
-      sys(`Dank je wel, ${first}. Je sollicitatie is nu compleet en ligt bij ${v.company}. Zij hoeven niets meer na te vragen, dus dit gaat sneller.`, 'Sollicitatie compleet', 2000),
+      sys(`Dank je wel, ${first}. Je sollicitatie is nu verstuurd en ligt bij ${v.company}. Zij hoeven niets meer na te vragen, dus dit gaat sneller.`, 'Sollicitatie compleet', 2000),
       {
         id: id(), from: 'employer', who: `${v.contact} · ${v.company}`, at: Date.now() + 13000, subject: 'Zullen we kennismaken?',
         body: `Hoi ${first},\n\nBedankt voor je sollicitatie en voor het snelle beantwoorden van de vragen. Dat helpt enorm. We zijn enthousiast en willen je graag leren kennen, bij ons op kantoor in ${v.city} en gewoon onder het genot van een bakje koffie (ongeveer 30 minuten).\n\nKies hieronder een moment dat jou past.\n\nGroet,\n${v.contact}, ${v.contactRole}`,

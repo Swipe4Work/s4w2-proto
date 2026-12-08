@@ -6,13 +6,14 @@ Alles is gesimuleerd: geen database, geen auth. Data staat in `localStorage` (re
 Gebaseerd op het concept "Swipe4Work2" (Notion) en de huisstijl van swipe4work.nl.
 
 ## Wat zit erin
-- **Onboarding** zonder account: cv uploaden (gesimuleerd) of 2 vragen (functie, regio + afstand)
-- **Feed** met scrollende vacatures; swipe naar rechts = bewaren
-- **Zoeken** met filters, zonder je zoekprofiel aan te passen; opslaan als **zoekprofiel** met meldingen
+- **Voor jou**: verticale feed (TikTok-stijl) met nieuwe, nog niet geziene vacatures die passen bij je zoekprofielen. Bewaren of direct solliciteren; doorscrollen = niet geïnteresseerd. Elke vacature toont via welk zoekprofiel hij er staat, met een link naar alle vacatures van dat profiel in Zoeken
+- Cv uploaden en zoekprofielen laten voorstellen kan op verzoek (geen popup meer)
+- **Zoeken** met zoekprofielen als tabs en filters, zonder je zoekprofiel aan te passen; opslaan als **zoekprofiel** met meldingen
 - **Bewaard** (shortlist) en **vergelijken**
 - **Solliciteren** met profiel pas op het laatste moment
-- **Berichten** in plaats van chat: per sollicitatie een thread met echte berichten. Screeningsvragen en
-  ontbrekende skills worden automatisch uitgevraagd *voordat* de werkgever kijkt; daarna een uitnodiging voor een gesprek
+- **Berichten** als tijdlijn met meldingen en formulieren, met een duidelijke status per sollicitatie: pas na het beantwoorden
+  van de screeningsvragen en skills is hij *verstuurd*; daarna een uitnodiging voor een gesprek. Belletje met alles wat nog moet
+- **Profiel** met volledig cv: werkervaring, opleidingen, skills, talen, cursussen; bewaren/berichten sturen aan op een account
 - **Scouting**-schakelaar en deel-knop (WhatsApp / Web Share)
 - **Demo-menu** (rechtsboven): binnenkomst via Google of social ad, berichten vooruitspoelen, reset
 

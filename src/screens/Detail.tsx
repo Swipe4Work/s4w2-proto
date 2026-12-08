@@ -98,7 +98,7 @@ export function Detail({ vid, route, embedded }: { vid: string; route: Route; em
           <Icon n="bookmark" fill={saved} />
         </button>
         <button className="icon-btn big" aria-label="Delen" onClick={share}><Icon n="share" /></button>
-        {app ? <Btn full kind="ghost" to={`/berichten/${app.id}`}>Gesolliciteerd · bekijk berichten</Btn> : <SwipeToConfirm label="Swipe om te solliciteren" onDone={() => go('/solliciteren/' + v.id)} />}
+        {app ? <Btn full kind="ghost" to={`/berichten/${app.id}`}>Gesolliciteerd · bekijk status</Btn> : <SwipeToConfirm label="Swipe om te solliciteren" onDone={() => go('/solliciteren/' + v.id)} />}
       </div>
     </div>
   )

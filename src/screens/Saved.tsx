@@ -3,6 +3,7 @@ import { type Vacancy, distanceTo, hoursLabel, salaryLabel, sectorOf, vacancyByI
 import { type Route, go } from '../router'
 import { actions, useStore } from '../store'
 import { Btn, Icon, TopBar, VacancyArt, toast } from '../ui'
+import { AccountNudge } from './ProfileBuilder'
 
 /** Rij die je naar links kunt vegen om te verwijderen. */
 function SwipeRemove({ children, onRemove }: { children: React.ReactNode; onRemove: () => void }) {
@@ -45,12 +46,17 @@ export function Saved() {
     <>
       <TopBar title="Bewaard" />
       <div className="pad">
+        {!st.profile.created && (
+          <AccountNudge title={list.length ? 'Je bewaarde vacatures staan alleen op dit apparaat' : 'Bewaren kan ook zonder account'}>
+            Vacatures bewaar je nu lokaal in je browser. Wis je browserdata of wissel je van telefoon, dan zijn ze weg. Met een account staan ze veilig en pak je op elk apparaat verder op.
+          </AccountNudge>
+        )}
         {list.length === 0 ? (
           <div className="empty">
             <span className="empty-emoji">🔖</span>
             <h3>Nog niets bewaard</h3>
-            <p>Swipe in de feed een vacature naar rechts. Dan bouw je een shortlist die je rustig kunt vergelijken.</p>
-            <Btn kind="yellow" to="/feed">Naar de feed</Btn>
+            <p>Tik in Voor jou op het bladwijzertje, of dubbel tik op een vacature. Dan bouw je een shortlist die je rustig kunt vergelijken.</p>
+            <Btn kind="yellow" to="/feed">Naar Voor jou</Btn>
           </div>
         ) : (
           <>

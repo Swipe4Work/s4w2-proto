@@ -2,23 +2,9 @@ import { useEffect, useState } from 'react'
 import logo from '../assets/logo.svg'
 import { type Filters, distLabel, filterChips, search, withDefaults } from '../data'
 import { go } from '../router'
-import { type Cv, actions, useStore } from '../store'
+import { type Cv, DEMO_CV, actions, useStore } from '../store'
 import { Btn, Chip, Icon } from '../ui'
 import { AuthForm } from './ProfileBuilder'
-
-export const DEMO_CV: Cv = {
-  file: 'cv-sam-jansen.pdf',
-  name: 'Sam Jansen',
-  email: 'sam.jansen@example.nl',
-  functie: 'Marketing medewerker',
-  regio: 'Groningen',
-  woonplaats: 'Groningen',
-  huidigeBaan: 'Marketing medewerker bij Studio Noord',
-  opleiding: 'HBO Communicatie',
-  eerder: 'Stagiair communicatie bij Gemeente Haren',
-  skills: ['Social media', 'Copywriting', 'Canva', 'SEO'],
-  ervaring: ['Marketing medewerker · Studio Noord (2021–nu)', 'Stagiair communicatie · Gemeente Haren (2020)'],
-}
 
 type Suggestion = { id: string; name: string; prefs: Filters; reason: string; on: boolean }
 
