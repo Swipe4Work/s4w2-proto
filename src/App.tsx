@@ -12,6 +12,7 @@ import { Detail } from './screens/Detail'
 import { Apply } from './screens/Apply'
 import { Messages } from './screens/Messages'
 import { Bell } from './screens/Notifications'
+import { Landing, vacancyIdFrom } from './screens/Landing'
 import { ProfileScreen } from './screens/Profile'
 import { AccountModal } from './screens/ProfileBuilder'
 
@@ -93,7 +94,8 @@ export default function App() {
     case 'zoeken': screen = <Search key={['functie', 'regio', 'afstand', 'bron', 'profiel'].map((k) => route.q.get(k)).join('|')} route={route} />; break
     case 'bewaard': screen = <Saved />; break
     case 'vergelijk': screen = <Compare route={route} />; break
-    case 'vacature': screen = <Detail key={route.segs[1]} vid={route.segs[1]} route={route} />; break
+    case 'vacature': screen = <Detail key={route.segs[1]} vid={vacancyIdFrom(route.segs[1])} route={route} />; break
+    case 'vacatures': screen = <Landing key={route.segs[1]} route={route} />; break
     case 'solliciteren': screen = <Apply key={route.segs[1]} route={route} />; break
     case 'berichten': screen = <Messages route={route} />; break
     case 'profiel': screen = <ProfileScreen route={route} />; break

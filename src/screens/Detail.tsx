@@ -1,12 +1,19 @@
-import { describe, sectorOf, vacancyById } from '../data'
+import { describe, salaryLabel, sectorOf, vacancyById } from '../data'
 import { useEffect } from 'react'
-import { type Route, back, go } from '../router'
+import { type Route, back, go, href } from '../router'
 import { actions, useStore } from '../store'
 import { Btn, Icon, Meta, SwipeToConfirm, VacancyArt, toast } from '../ui'
+import { matchBeroep } from '../beroepen'
+import { landingPath, useSeo, vacancyPath } from './Landing'
 
 export function Detail({ vid, route, embedded }: { vid: string; route: Route; embedded?: boolean }) {
   const st = useStore()
   const v = vacancyById(vid)
+  useSeo(
+    v && !embedded ? `${v.title} bij ${v.company} in ${v.city} | Swipe4Work` : 'Swipe4Work',
+    v ? `${v.title} bij ${v.company} in ${v.city}. ${v.hMin}–${v.hMax} uur, ${salaryLabel(v)} per maand. Solliciteer zonder cv of motivatiebrief.` : '',
+    v && !embedded ? { '@context': 'https://schema.org', '@type': 'JobPosting', title: v.title, description: describe(v).intro, datePosted: new Date(Date.now() - v.daysAgo * 864e5).toISOString().slice(0, 10), employmentType: v.contract, hiringOrganization: { '@type': 'Organization', name: v.company }, jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', addressLocality: v.city, addressCountry: 'NL' } }, baseSalary: { '@type': 'MonetaryAmount', currency: 'EUR', value: { '@type': 'QuantitativeValue', minValue: v.salMin, maxValue: v.salMax, unitText: 'MONTH' } } } : undefined,
+  )
   useEffect(() => { if (embedded) document.querySelector('.drawer-scroll')?.scrollTo(0, 0) }, [vid, embedded])
   if (!v) return <div className="pad"><p>Vacature niet gevonden.</p><Btn to="/feed">Terug</Btn></div>
 
@@ -19,7 +26,7 @@ export function Detail({ vid, route, embedded }: { vid: string; route: Route; em
   const fromGoogle = route.q.get('bron') === 'google'
 
   async function share() {
-    const url = window.location.href.split('?')[0] + '#/vacature/' + v!.id
+    const url = window.location.href.split('#')[0] + '#' + vacancyPath(v!)
     const text = `Dit lijkt me iets voor jou: ${v!.title} bij ${v!.company} in ${v!.city}`
     if (navigator.share) {
       try { await navigator.share({ title: v!.title, text, url }) } catch { /* geannuleerd */ }
@@ -37,6 +44,7 @@ export function Detail({ vid, route, embedded }: { vid: string; route: Route; em
       )}
       <VacancyArt v={v} tall />
       <div className="pad detail-body">
+        {!embedded && <nav className="crumbs" aria-label="Kruimelpad"><a href={href('/vacatures')}>Vacatures</a> › <a href={href(landingPath(matchBeroep(v)?.naam ?? v.title, v.city))}>{matchBeroep(v)?.naam ?? v.title} in {v.city}</a> › <span>{v.company}</span></nav>}
         {fromGoogle && (
           <div className="banner">
             <Icon n="spark" size={16} />
@@ -66,7 +74,7 @@ export function Detail({ vid, route, embedded }: { vid: string; route: Route; em
         <h3>Wat bieden we?</h3>
         <ul className="bullets">{d.offer.map((t) => <li key={t}>{t}</li>)}</ul>
 
-        <a className="more-link" href={`#/zoeken?functie=${encodeURIComponent(v.title)}&regio=${encodeURIComponent(regio || v.city)}`}>
+        <a className="more-link" href={href(landingPath(matchBeroep(v)?.naam ?? v.title, regio || v.city))}>
           <Icon n="search" size={18} />
           <span>Zoek meer vacatures voor <b>{v.title.toLowerCase()}</b> in <b>{regio || v.city}</b></span>
           <Icon n="arrow" size={16} />
@@ -122,6 +130,7 @@ export function DetailDrawer({ vid, ids, route, onNav, onClose }: { vid: string;
       <aside className="drawer" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Vacature">
         <div className="drawer-bar">
           <button className="icon-btn" aria-label="Sluiten" onClick={onClose}><Icon n="x" /></button>
+          <a className="link" href={href(vacancyPath(vacancyById(vid)!))}>Open als aparte pagina</a>
           {i >= 0 && (
             <div className="drawer-nav">
               <span className="muted">{i + 1} van {ids.length}</span>
