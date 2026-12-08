@@ -71,8 +71,8 @@ export const DEMO_CV: Cv = {
   rijbewijs: 'B',
 }
 
-export type Phase = 'prepare' | 'sent' | 'interest' | 'interview' | 'rejected' | 'hired'
-export type Outcome = { kind: 'rejected' | 'hired'; reason?: string; at: number; afterInterview: boolean }
+export type Phase = 'prepare' | 'sent' | 'interest' | 'interview' | 'rejected' | 'hired' | 'withdrawn'
+export type Outcome = { kind: 'rejected' | 'hired' | 'withdrawn'; reason?: string; at: number; afterInterview: boolean }
 export type Application = {
   id: string
   vacancyId: string
@@ -229,7 +229,7 @@ export const needsAction = (a: Application, now: number) => ['prepare', 'interes
 export const isNews = (a: Application, now: number) => ['interest', 'rejected', 'hired'].includes(phase(a, now)) && a.seen !== phase(a, now)
 
 export const STAGES = ['Voorbereiden', 'Verzonden', 'Interesse', 'Gesprek', 'Afgerond']
-export const stageIndex = (ph: Phase) => ({ prepare: 0, sent: 1, interest: 2, interview: 3, rejected: 4, hired: 4 })[ph]
+export const stageIndex = (ph: Phase) => ({ prepare: 0, sent: 1, interest: 2, interview: 3, rejected: 4, hired: 4, withdrawn: 4 })[ph]
 
 export type Status = { label: string; hint: string; tone: 'todo' | 'sent' | 'invite' | 'done' | 'closed' | 'hired' }
 export function statusOf(a: Application, p: Profile, now: number): Status {
@@ -242,6 +242,7 @@ export function statusOf(a: Application, p: Profile, now: number): Status {
     case 'interest': return { label: `${company} heeft interesse`, tone: 'invite', hint: 'Ze nemen contact met je op. Je kunt alvast een moment voor een gesprek voorstellen.' }
     case 'interview': return { label: 'Gesprek gepland', tone: 'done', hint: `${a.slot} bij ${company}.` }
     case 'rejected': return { label: 'Afgewezen', tone: 'closed', hint: a.outcome?.reason ?? 'De sollicitatie is afgesloten.' }
+    case 'withdrawn': return { label: 'Afgebroken door jou', tone: 'closed', hint: a.outcome?.reason ? `Reden: ${a.outcome.reason}` : 'Je hebt deze sollicitatie afgebroken.' }
     case 'hired': return { label: 'Aangenomen', tone: 'hired', hint: `Gefeliciteerd, ${company} wil met je verder.` }
   }
 }
@@ -267,7 +268,7 @@ export function notifications(st: State, now: number): Notif[] {
 function advance(s: State): State {
   let changed = false
   const apps = s.apps.map((a) => {
-    if (a.sentAt || !(profileOk(s.profile) && a.answers && skillsDone(a, s.profile))) return a
+    if (a.sentAt || a.outcome || !(profileOk(s.profile) && a.answers && skillsDone(a, s.profile))) return a
     changed = true
     const t = Date.now()
     return { ...a, sentAt: t, interestAt: t + 14000 }
@@ -390,6 +391,10 @@ export const actions = {
   pickSlot(aid: string, slot: string) {
     patchApp(aid, (a) => ({ ...a, slot }))
   },
+  /** Jij breekt de sollicitatie af, met een reden. */
+  withdraw(aid: string, reason: string) {
+    patchApp(aid, (a) => (a.outcome ? a : { ...a, outcome: { kind: 'withdrawn', reason, at: Date.now(), afterInterview: !!a.slot } }))
+  },
   /** Je hebt de huidige stand van deze sollicitatie gezien. */
   viewApp(aid: string) {
     const a = state.apps.find((x) => x.id === aid)
@@ -402,7 +407,7 @@ export const actions = {
     const now = Date.now()
     const pick = (fn: (a: Application) => boolean) => state.apps.find(fn)
     if (kind === 'prepare') {
-      const a = pick((x) => !x.sentAt)
+      const a = pick((x) => !x.sentAt && !x.outcome)
       if (!a) return false
       const v = vacancyById(a.vacancyId)!
       const answers = Object.fromEntries(screeningFor(v).map((q) => [q.id, q.type === 'text' ? 'Ik werk graag in een team waar ik kan groeien.' : q.options?.[0] ?? 'Ja']))
@@ -431,4 +436,9 @@ export const actions = {
 
 function patchApp(aid: string, fn: (a: Application) => Application) {
   update((s) => ({ ...s, apps: s.apps.map((a) => (a.id === aid ? fn(a) : a)) }))
+}
+
+export const WITHDRAW_REASONS = {
+  before: ['Ik heb geen interesse meer', 'Ik heb ergens anders werk gevonden', 'De vacature past toch niet bij mij', 'Het kost me te veel tijd', 'Anders'],
+  after: ['Ik heb ergens anders werk gevonden', 'Ik heb geen interesse meer', 'De voorwaarden (salaris, uren) passen niet', 'De reistijd is te lang', 'Anders'],
 }

@@ -875,3 +875,13 @@ h1, h2, h3 { letter-spacing: -.012em; }
 .checklist li.done { color: var(--navy); } .checklist li.done i { background: #1b9460; border-color: #1b9460; color: #fff; }
 .chip.static.ok { background: #cdeedd; color: #0f5c39; display: inline-flex; align-items: center; gap: 4px; }
 .auth .social { display: grid; gap: 8px; }
+
+/* ===== Sollicitatie afbreken ===== */
+.withdraw-row { margin: 22px 0 6px; text-align: center; }
+.danger-link { color: #b3372f; }
+.reasons { display: grid; gap: 8px; margin: 12px 0; }
+.reason-opt { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 1.5px solid var(--line); border-radius: 12px; cursor: pointer; font-weight: 600; font-size: .92rem; background: var(--white); }
+.reason-opt i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(21, 21, 88, .3); flex: none; }
+.reason-opt.on { border-color: var(--navy); background: #f1f1fa; } .reason-opt.on i { border-color: var(--navy); background: radial-gradient(var(--navy) 45%, transparent 50%); }
+.reason-opt:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.modal .btn-row { display: flex; gap: 12px; align-items: center; margin-top: 12px; flex-wrap: wrap; }

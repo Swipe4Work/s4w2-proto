@@ -14,6 +14,7 @@ Gebaseerd op het concept "Swipe4Work2" (Notion) en de huisstijl van swipe4work.n
 - **Sollicitaties** met filter (alle, actie nodig, open, gesloten) en per sollicitatie fases als blokken: profiel op orde (%), vragen incl. motivatie,
   skills, verzonden, reactie werkgever, gesprek, besluit (afgewezen met reden of aangenomen). Actieve blokken staan open, afgeronde zijn ingeklapt.
   Pas als de eerste drie klaar zijn wordt de sollicitatie verzonden. Belletje met alles wat nog moet
+- Een sollicitatie afbreken kan altijd, met een verplichte reden (andere redenen vóór en na verzenden)
 - **Profiel** met volledig cv: werkervaring, opleidingen, skills, talen, cursussen; bewaren/sollicitaties sturen aan op een account
 - **Scouting**-schakelaar en deel-knop (WhatsApp / Web Share)
 - **Demo-menu** (rechtsboven): binnenkomst via Google of social ad, sollicitatie-fases doorlopen (interesse, gesprek, afwijzing, aangenomen), reset

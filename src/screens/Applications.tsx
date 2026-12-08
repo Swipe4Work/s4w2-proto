@@ -1,8 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { type Question, SLOTS, initials, screeningFor, vacancyById } from '../data'
 import { type Route, href } from '../router'
-import { type Application, DEMO_CV, STAGES, actions, isClosed, needsAction, isNews, openTasks, phase, prepDone, profileChecks, profilePct, MIN_PROFILE, skillsMissing, stageIndex, statusOf, useNow, useStore } from '../store'
-import { Btn, Chip, Icon, TopBar, timeAgo, useDesktop } from '../ui'
+import { type Application, DEMO_CV, WITHDRAW_REASONS, STAGES, actions, isClosed, needsAction, isNews, openTasks, phase, prepDone, profileChecks, profilePct, MIN_PROFILE, skillsMissing, stageIndex, statusOf, useNow, useStore } from '../store'
+import { Btn, Chip, Icon, Modal, TopBar, timeAgo, useDesktop } from '../ui'
 
 type Filter = 'alle' | 'actie' | 'open' | 'gesloten'
 const FILTERS: [Filter, string][] = [['alle', 'Alle'], ['actie', 'Actie nodig'], ['open', 'Open'], ['gesloten', 'Gesloten']]
@@ -100,9 +100,10 @@ function Screening({ a, qs }: { a: Application; qs: Question[] }) {
 type StepState = 'done' | 'active' | 'upcoming' | 'fail' | 'success'
 
 /** Eén fase van de sollicitatie. Actieve fases staan open, afgeronde zijn ingeklapt. */
-function Step({ icon, title, state, summary, children }: { icon: string; title: string; state: StepState; summary?: string; children?: ReactNode }) {
+function Step({ icon, title, state, summary, children, hide }: { icon: string; title: string; state: StepState; summary?: string; children?: ReactNode; hide?: boolean }) {
   const [pref, setPref] = useState<boolean | null>(null)
   useEffect(() => setPref(null), [state])
+  if (hide) return null
   const upcoming = state === 'upcoming'
   const open = !upcoming && (pref ?? (state === 'active' || state === 'fail' || state === 'success'))
   const dot = state === 'done' || state === 'success' ? 'check' : state === 'fail' ? 'x' : icon
@@ -123,7 +124,7 @@ function Step({ icon, title, state, summary, children }: { icon: string; title: 
   )
 }
 
-function ProfileStep({ a }: { a: Application }) {
+function ProfileStep({ a, closed }: { a: Application; closed: boolean }) {
   const st = useStore()
   const p = st.profile
   const pct = profilePct(p)
@@ -135,7 +136,7 @@ function ProfileStep({ a }: { a: Application }) {
   }
   void a
   return (
-    <Step icon="user" title="Profiel op orde" state={ok ? 'done' : 'active'} summary={ok ? `Je profiel is ${pct}% compleet` : `Je profiel is ${pct}% compleet, minimaal ${MIN_PROFILE}% nodig`}>
+    <Step icon="user" title="Profiel op orde" hide={closed && !ok} state={ok ? 'done' : 'active'} summary={ok ? `Je profiel is ${pct}% compleet` : `Je profiel is ${pct}% compleet, minimaal ${MIN_PROFILE}% nodig`}>
       <p className="muted small-note">De werkgever beoordeelt je op je profiel. Zorg dat het minimaal {MIN_PROFILE}% compleet is.</p>
       <div className="cv-meter">
         <div className="cv-meter-top"><b>{pct}% compleet</b><small className="muted">minimaal {MIN_PROFILE}%</small></div>
@@ -154,7 +155,7 @@ function ProfileStep({ a }: { a: Application }) {
   )
 }
 
-function SkillsStep({ a, company }: { a: Application; company: string }) {
+function SkillsStep({ a, company, closed }: { a: Application; company: string; closed: boolean }) {
   const st = useStore()
   const v = vacancyById(a.vacancyId)!
   const missing = skillsMissing(a, st.profile)
@@ -163,7 +164,7 @@ function SkillsStep({ a, company }: { a: Application; company: string }) {
   const have = st.profile.skills.map((x) => x.toLowerCase())
   const summary = done ? (a.skillsAdded?.length ? `Toegevoegd aan je profiel: ${a.skillsAdded.join(', ')}` : missing.length ? 'Je hebt aangegeven dat je de ontbrekende skills niet hebt' : 'Je profiel heeft alle gevraagde skills') : `${missing.length} van ${v.skills.length} skills staan nog niet in je profiel`
   return (
-    <Step icon="spark" title={`Skills die ${company} zoekt`} state={done ? 'done' : 'active'} summary={summary}>
+    <Step icon="spark" title={`Skills die ${company} zoekt`} hide={closed && !done} state={done ? 'done' : 'active'} summary={summary}>
       <p className="muted small-note">Heb je een skill wél maar staat die nog niet in je profiel? Tik hem aan, dan voegen we hem toe. Heb je hem niet? Geen probleem, je kunt gewoon solliciteren.</p>
       <div className="chips">
         {v.skills.map((s) => {
@@ -180,6 +181,7 @@ export function Thread({ aid, embedded }: { aid: string; embedded?: boolean }) {
   const st = useStore()
   const now = useNow()
   const a = st.apps.find((x) => x.id === aid)
+  const [leaving, setLeaving] = useState(false)
   const ph = a ? phase(a, now) : 'prepare'
   useEffect(() => { if (a) actions.viewApp(a.id) }, [a?.id, ph]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -189,6 +191,8 @@ export function Thread({ aid, embedded }: { aid: string; embedded?: boolean }) {
   const prep = prepDone(a, st.profile)
   const sent = !!a.sentAt
   const closed = isClosed(a)
+  const withdrawn = a.outcome?.kind === 'withdrawn'
+  const responded = !!a.interestAt && a.interestAt <= now
   const preRejected = a.outcome?.kind === 'rejected' && !a.outcome.afterInterview
   const todo = !closed && (ph === 'prepare' || ph === 'interest')
   const company = v.company
@@ -213,14 +217,14 @@ export function Thread({ aid, embedded }: { aid: string; embedded?: boolean }) {
         </section>
 
         <ol className="timeline">
-          <ProfileStep a={a} />
-          <Step icon="file" title={`Vragen van ${company}`} state={prep.screening ? 'done' : 'active'} summary={prep.screening ? 'Beantwoord, inclusief je motivatie' : `${qs.length} vragen, ook je motivatie`}>
+          <ProfileStep a={a} closed={closed} />
+          <Step icon="file" title={`Vragen van ${company}`} hide={closed && !prep.screening} state={prep.screening ? 'done' : 'active'} summary={prep.screening ? 'Beantwoord, inclusief je motivatie' : `${qs.length} vragen, ook je motivatie`}>
             <p className="muted small-note">{company} wil een paar dingen weten die niet in je profiel staan. Je motivatie is een van de vragen.</p>
             <Screening a={a} qs={qs} />
           </Step>
-          <SkillsStep a={a} company={company} />
+          <SkillsStep a={a} company={company} closed={closed} />
 
-          <Step icon="mail" title="Sollicitatie verzonden" state={!sent ? 'upcoming' : ph === 'sent' ? 'active' : 'done'} summary={sent ? `Verzonden ${timeAgo(a.sentAt!, now)}` : 'Wordt verzonden zodra bovenstaande punten zijn afgerond'}>
+          <Step icon="mail" title="Sollicitatie verzonden" hide={closed && !sent} state={!sent ? 'upcoming' : ph === 'sent' ? 'active' : 'done'} summary={sent ? `Verzonden ${timeAgo(a.sentAt!, now)}` : 'Wordt verzonden zodra bovenstaande punten zijn afgerond'}>
             <p><b>Je sollicitatie is verzonden en {company} kan deze nu beoordelen.</b></p>
             <p>{company} heeft je profiel, je antwoorden en je skills ontvangen.</p>
             {ph === 'sent' && <p className="muted small-note">We laten je weten wanneer {company} reageert. {company} reageert meestal binnen 2 werkdagen.</p>}
@@ -235,7 +239,7 @@ export function Thread({ aid, embedded }: { aid: string; embedded?: boolean }) {
             </Step>
           ) : (
             <>
-              <Step icon="eye" title={`Reactie van ${company}`} state={!sent ? 'upcoming' : ph === 'sent' ? 'upcoming' : ph === 'interest' ? 'active' : 'done'} summary={ph === 'interest' ? 'Ze hebben interesse' : a.interestAt && a.interestAt <= now ? `${company} toonde interesse` : 'Je ziet hier zodra de werkgever reageert'}>
+              <Step icon="eye" title={`Reactie van ${company}`} hide={closed && !responded} state={!sent || !responded ? 'upcoming' : ph === 'interest' ? 'active' : 'done'} summary={ph === 'interest' ? 'Ze hebben interesse' : responded ? `${company} toonde interesse` : 'Je ziet hier zodra de werkgever reageert'}>
                 <p><b>{v.contact} van {company} heeft interesse getoond</b> en zal contact met je opnemen.</p>
                 {ph === 'interest' && (
                   <>
@@ -246,11 +250,12 @@ export function Thread({ aid, embedded }: { aid: string; embedded?: boolean }) {
                   </>
                 )}
               </Step>
-              <Step icon="clock" title="Gesprek" state={!a.slot ? 'upcoming' : closed ? 'done' : 'active'} summary={a.slot ? `${a.slot} bij ${company}` : 'Hier zie je je gesprek zodra het gepland is'}>
+              <Step icon="clock" title="Gesprek" hide={closed && !a.slot} state={!a.slot ? 'upcoming' : closed ? 'done' : 'active'} summary={a.slot ? `${a.slot} bij ${company}` : 'Hier zie je je gesprek zodra het gepland is'}>
                 <p><b>{a.slot}</b> bij {company} in {v.city}. Vraag bij de ingang naar {v.contact.split(' ')[0]}. Na het gesprek hoor je hier of ze met je verder willen.</p>
               </Step>
               <Step
                 icon="check"
+                hide={a.outcome?.kind === 'withdrawn'}
                 title={a.outcome?.kind === 'hired' ? 'Aangenomen' : a.outcome?.kind === 'rejected' ? 'Afgewezen na gesprek' : 'Besluit'}
                 state={a.outcome?.kind === 'hired' ? 'success' : a.outcome?.kind === 'rejected' ? 'fail' : 'upcoming'}
                 summary={a.outcome?.kind === 'rejected' ? a.outcome.reason : a.outcome?.kind === 'hired' ? 'Gefeliciteerd!' : 'Aangenomen of afgewezen: dat lees je hier'}
@@ -270,7 +275,19 @@ export function Thread({ aid, embedded }: { aid: string; embedded?: boolean }) {
               </Step>
             </>
           )}
+          {withdrawn && (
+            <Step icon="x" title="Sollicitatie afgebroken" state="fail" summary={a.outcome?.reason}>
+              <p><b>Je hebt deze sollicitatie afgebroken.</b></p>
+              {a.outcome?.reason && <p className="reason">Jouw reden: {a.outcome.reason}</p>}
+              <p className="muted small-note">{sent ? `${company} is hiervan op de hoogte gesteld. ` : ''}Deze sollicitatie is afgesloten.</p>
+              <Btn kind="yellow" to="/feed">Naar Voor jou</Btn>
+            </Step>
+          )}
         </ol>
+        {!closed && (
+          <p className="withdraw-row"><button className="link danger-link" onClick={() => setLeaving(true)}>Sollicitatie afbreken</button></p>
+        )}
+        <WithdrawModal open={leaving} onClose={() => setLeaving(false)} a={a} company={company} sent={sent} />
       </div>
     </>
   )
@@ -290,5 +307,29 @@ export function Applications({ route }: { route: Route }) {
       <section className="split-list"><ApplicationList selected={current} /></section>
       <section className="split-detail">{current ? <Thread key={current} aid={current} embedded /> : <div className="split-empty">Hier volg je de status van je sollicitaties</div>}</section>
     </div>
+  )
+}
+
+function WithdrawModal({ open, onClose, a, company, sent }: { open: boolean; onClose: () => void; a: Application; company: string; sent: boolean }) {
+  const reasons = sent ? WITHDRAW_REASONS.after : WITHDRAW_REASONS.before
+  const [reason, setReason] = useState('')
+  const [other, setOther] = useState('')
+  const final = reason === 'Anders' ? other.trim() : reason
+  const ok = !!reason && !!final
+  return (
+    <Modal open={open} onClose={onClose} title="Sollicitatie afbreken">
+      <p className="muted small-note">{sent ? `${company} heeft je sollicitatie al ontvangen en wordt hiervan op de hoogte gesteld.` : `Je sollicitatie is nog niet verzonden, ${company} merkt hier niets van.`} Waarom wil je stoppen?</p>
+      <div className="reasons" role="radiogroup" aria-label="Reden">
+        {reasons.map((r) => (
+          <button key={r} role="radio" aria-checked={reason === r} className={`reason-opt${reason === r ? ' on' : ''}`} onClick={() => setReason(r)}><i />{r}</button>
+        ))}
+      </div>
+      {reason === 'Anders' && <textarea rows={3} value={other} onChange={(e) => setOther(e.target.value)} placeholder="Wat is je reden?" autoFocus />}
+      <div className="btn-row">
+        <Btn kind="primary" disabled={!ok} onClick={() => { actions.withdraw(a.id, final); onClose() }}>Sollicitatie afbreken</Btn>
+        <button className="link" onClick={onClose}>Toch doorgaan</button>
+      </div>
+      {!ok && <p className="muted small-note">Kies een reden om door te gaan.</p>}
+    </Modal>
   )
 }
