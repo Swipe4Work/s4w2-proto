@@ -1,8 +1,8 @@
 import { describe, salaryLabel, sectorOf, vacancyById } from '../data'
 import { useEffect } from 'react'
-import { type Route, back, go, href } from '../router'
+import { type Route, back, href } from '../router'
 import { actions, useStore } from '../store'
-import { Btn, Icon, Meta, SwipeToConfirm, VacancyArt, toast } from '../ui'
+import { Btn, Icon, Meta, VacancyArt, toast } from '../ui'
 import { matchBeroep } from '../beroepen'
 import { landingPath, useSeo, vacancyPath } from './Landing'
 
@@ -106,7 +106,7 @@ export function Detail({ vid, route, embedded }: { vid: string; route: Route; em
           <Icon n="bookmark" fill={saved} />
         </button>
         <button className="icon-btn big" aria-label="Delen" onClick={share}><Icon n="share" /></button>
-        {app ? <Btn full kind="ghost" to={`/berichten/${app.id}`}>Gesolliciteerd · bekijk status</Btn> : <SwipeToConfirm label="Swipe om te solliciteren" onDone={() => go('/solliciteren/' + v.id)} />}
+        {app ? <Btn full kind="ghost" to={`/berichten/${app.id}`}>Gesolliciteerd · bekijk status</Btn> : <Btn full kind="yellow" to={'/solliciteren/' + v.id}>Solliciteer</Btn>}
       </div>
     </div>
   )

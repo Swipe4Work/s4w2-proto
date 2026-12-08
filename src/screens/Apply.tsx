@@ -2,26 +2,24 @@ import { useState } from 'react'
 import { sectorOf, vacancyById } from '../data'
 import { type Route, go } from '../router'
 import { actions, useStore } from '../store'
-import { Btn, Icon, SwipeToConfirm, TopBar, VacancyArt } from '../ui'
+import { Btn, Icon, TopBar, VacancyArt } from '../ui'
 import { AccountModal, ProfileBuilder } from './ProfileBuilder'
 
 export function Apply({ route }: { route: Route }) {
   const st = useStore()
   const v = vacancyById(route.segs[1])
-  const [sent, setSent] = useState<string | null>(null)
   const [profileDone, setProfileDone] = useState(false)
   const [login, setLogin] = useState(false)
   if (!v) return null
-  const needsProfile = !st.profile.created && !sent
-  const step = sent ? 'sent' : needsProfile && !profileDone ? 'profile' : 'confirm'
+  const step = !st.profile.created && !profileDone ? 'profile' : 'confirm'
 
   function submit() {
-    setSent(actions.apply(v!.id))
+    go('/berichten/' + actions.apply(v!.id), true)
   }
 
   return (
     <>
-      <TopBar title={step === 'sent' ? 'Bijna klaar' : 'Solliciteren'} back={step === 'sent' ? false : '/vacature/' + v.id} />
+      <TopBar title="Solliciteren" back={'/vacature/' + v.id} />
       <div className="pad">
         <div className="apply-for">
           <VacancyArt v={v} />
@@ -56,19 +54,10 @@ export function Apply({ route }: { route: Route }) {
               <li><b>Je vult je skills aan.</b> We laten zien welke skills {v.company} zoekt en welke je nog mist.</li>
               <li><b>Dan pas wordt je sollicitatie verstuurd.</b> De werkgever krijgt een complete sollicitatie, hoeft niets na te vragen en reageert daardoor sneller.</li>
             </ol>
-            <div className="confirm-slot"><SwipeToConfirm label="Swipe om te starten" onDone={submit} /></div>
+            <Btn full kind="yellow" onClick={submit}>Solliciteer</Btn>
           </>
         )}
 
-        {step === 'sent' && (
-          <div className="sent">
-            <span className="sent-emoji">📝</span>
-            <h2>Je sollicitatie is gestart, maar nog niet verstuurd</h2>
-            <p className="lead-sm">Beantwoord nu de vragen van {v.company}. Zodra je klaar bent wordt je sollicitatie verstuurd en zie je dat in je status. Je vindt dit altijd terug onder Berichten.</p>
-            <Btn full kind="yellow" onClick={() => go('/berichten/' + sent, true)}>Vragen beantwoorden</Btn>
-            <Btn full kind="ghost" arrow={false} onClick={() => go('/feed', true)}>Later afronden, terug naar Voor jou</Btn>
-          </div>
-        )}
       </div>
     </>
   )
