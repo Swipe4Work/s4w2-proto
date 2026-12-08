@@ -826,3 +826,9 @@ h1, h2, h3 { letter-spacing: -.012em; }
 .beroep-info { margin-top: 32px; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; } .beroep-info h2 { margin-bottom: 6px; }
 .chip.thin { opacity: .55; }
 .related h2 a { text-decoration: underline; }
+.fy-end { box-shadow: none !important; }
+.fy-wrap.light { background: var(--beige); }
+.fy-wrap.light .fy-top { color: var(--navy); }
+.fy-wrap.light .fy-top h1 { text-shadow: none; }
+.fy-wrap.light .fy-count { background: rgba(21, 21, 88, .08); }
+.fy-wrap.light .bell { }

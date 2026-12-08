@@ -115,7 +115,7 @@ function ForYou({ route }: { route: Route }) {
 
   return (
     <div className="browse fy-browse">
-      <div className="fy-wrap">
+      <div className={`fy-wrap${idx >= items.length ? ' light' : ''}`}>
         <header className="fy-top">
           <h1>Voor jou</h1>
           <span className="fy-count">{idx < items.length ? `${idx + 1} van ${items.length} nieuw` : 'Je bent bij'}</span>
