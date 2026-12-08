@@ -221,8 +221,9 @@ export function Thread({ aid, embedded }: { aid: string; embedded?: boolean }) {
           <SkillsStep a={a} company={company} />
 
           <Step icon="mail" title="Sollicitatie verzonden" state={!sent ? 'upcoming' : ph === 'sent' ? 'active' : 'done'} summary={sent ? `Verzonden ${timeAgo(a.sentAt!, now)}` : 'Wordt verzonden zodra bovenstaande punten zijn afgerond'}>
-            <p>Je sollicitatie is {timeAgo(a.sentAt ?? now, now)} verzonden. {company} heeft je profiel, je antwoorden en je skills ontvangen en bekijkt die nu.</p>
-            {ph === 'sent' && <p className="waiting"><span className="spinner tiny" /> Wachten op reactie van {company}</p>}
+            <p><b>Je sollicitatie is verzonden en {company} kan deze nu beoordelen.</b></p>
+            <p>{company} heeft je profiel, je antwoorden en je skills ontvangen.</p>
+            {ph === 'sent' && <p className="muted small-note">We laten je weten wanneer {company} reageert. {company} reageert meestal binnen 2 werkdagen.</p>}
           </Step>
 
           {preRejected ? (
