@@ -2,6 +2,7 @@ import { describe, salaryLabel, sectorOf, vacancyById } from '../data'
 import { useEffect } from 'react'
 import { type Route, back, href } from '../router'
 import { actions, useStore } from '../store'
+import { startApply } from '../auth'
 import { Btn, Icon, Meta, VacancyArt, toast } from '../ui'
 import { matchBeroep } from '../beroepen'
 import { landingPath, useSeo, vacancyPath } from './Landing'
@@ -11,7 +12,7 @@ export function Detail({ vid, route, embedded }: { vid: string; route: Route; em
   const v = vacancyById(vid)
   useSeo(
     v && !embedded ? `${v.title} bij ${v.company} in ${v.city} | Swipe4Work` : 'Swipe4Work',
-    v ? `${v.title} bij ${v.company} in ${v.city}. ${v.hMin}–${v.hMax} uur, ${salaryLabel(v)} per maand. Solliciteer zonder cv of motivatiebrief.` : '',
+    v ? `${v.title} bij ${v.company} in ${v.city}. ${v.hMin}–${v.hMax} uur, ${salaryLabel(v)} per maand. Solliciteer in een paar minuten.` : '',
     v && !embedded ? { '@context': 'https://schema.org', '@type': 'JobPosting', title: v.title, description: describe(v).intro, datePosted: new Date(Date.now() - v.daysAgo * 864e5).toISOString().slice(0, 10), employmentType: v.contract, hiringOrganization: { '@type': 'Organization', name: v.company }, jobLocation: { '@type': 'Place', address: { '@type': 'PostalAddress', addressLocality: v.city, addressCountry: 'NL' } }, baseSalary: { '@type': 'MonetaryAmount', currency: 'EUR', value: { '@type': 'QuantitativeValue', minValue: v.salMin, maxValue: v.salMax, unitText: 'MONTH' } } } : undefined,
   )
   useEffect(() => { if (embedded) document.querySelector('.drawer-scroll')?.scrollTo(0, 0) }, [vid, embedded])
@@ -106,7 +107,7 @@ export function Detail({ vid, route, embedded }: { vid: string; route: Route; em
           <Icon n="bookmark" fill={saved} />
         </button>
         <button className="icon-btn big" aria-label="Delen" onClick={share}><Icon n="share" /></button>
-        {app ? <Btn full kind="ghost" to={`/berichten/${app.id}`}>Gesolliciteerd · bekijk status</Btn> : <Btn full kind="yellow" to={'/solliciteren/' + v.id}>Solliciteer</Btn>}
+        {app ? <Btn full kind="ghost" to={`/sollicitaties/${app.id}`}>Gesolliciteerd · bekijk status</Btn> : <Btn full kind="yellow" onClick={() => startApply(v.id)}>Solliciteer</Btn>}
       </div>
     </div>
   )

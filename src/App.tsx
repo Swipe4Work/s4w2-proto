@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { go, href, useRoute } from './router'
 import logo from './assets/logo.svg'
-import { actions, delivered, unreadCount, useNow, useStore } from './store'
+import { actions, isNews, needsAction, isClosed, useNow, useStore } from './store'
 import { VACANCIES, vacancyById } from './data'
 import { Icon, Sheet, ToastHost, toast, useBool } from './ui'
 import { Welcome } from './screens/Onboarding'
@@ -9,8 +9,8 @@ import { Feed } from './screens/ForYou'
 import { Search } from './screens/Search'
 import { Compare, Saved } from './screens/Saved'
 import { Detail } from './screens/Detail'
-import { Apply } from './screens/Apply'
-import { Messages } from './screens/Messages'
+import { Applications } from './screens/Applications'
+import { AuthHost } from './auth'
 import { Bell } from './screens/Notifications'
 import { Landing, vacancyIdFrom } from './screens/Landing'
 import { ProfileScreen } from './screens/Profile'
@@ -20,7 +20,7 @@ const TABS = [
   { to: '/feed', icon: 'spark', label: 'Voor jou' },
   { to: '/zoeken', icon: 'search', label: 'Zoeken' },
   { to: '/bewaard', icon: 'bookmark', label: 'Bewaard' },
-  { to: '/berichten', icon: 'mail', label: 'Berichten' },
+  { to: '/sollicitaties', icon: 'briefcase', label: 'Sollicitaties' },
   { to: '/profiel', icon: 'user', label: 'Profiel' },
 ]
 
@@ -37,11 +37,23 @@ function DemoSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
         <button onClick={run(() => go('/zoeken?functie=Elektromonteur&regio=Groningen&afstand=25&bron=ad'))}>
           <b>Binnenkomst via social ad</b><small>Zoekpagina met functie en regio al ingesteld</small>
         </button>
-        <button onClick={run(() => { actions.fastForward(); toast('Alle berichten zijn nu binnen') })}>
-          <b>Spoel berichten vooruit</b><small>Laat alle onderweg zijnde berichten nu binnenkomen</small>
+        <button onClick={run(() => toast(actions.simulate('prepare') ? 'Voorbereiding afgerond: de sollicitatie is verzonden' : 'Geen sollicitatie in voorbereiding'))}>
+          <b>Voorbereiding direct afronden</b><small>Cv, vragen en skills worden voor je ingevuld</small>
         </button>
-        <button onClick={run(() => toast(actions.employerPing() ? 'Werkgever stuurt een bericht…' : 'Solliciteer eerst op een vacature'))}>
-          <b>Werkgever stuurt een los bericht</b><small>Naar je nieuwste sollicitatie</small>
+        <button onClick={run(() => toast(actions.simulate('interest') ? 'Werkgever toont interesse' : 'Rond eerst een sollicitatie af'))}>
+          <b>Werkgever toont interesse</b><small>Naar je nieuwste verzonden sollicitatie</small>
+        </button>
+        <button onClick={run(() => toast(actions.simulate('interview') ? 'Gesprek gepland' : 'Rond eerst een sollicitatie af'))}>
+          <b>Gesprek plannen</b><small>Zet de sollicitatie in de gespreksfase</small>
+        </button>
+        <button onClick={run(() => toast(actions.simulate('reject') ? 'Werkgever wijst af' : 'Rond eerst een sollicitatie af'))}>
+          <b>Werkgever wijst af</b><small>Met een reden, vóór een gesprek</small>
+        </button>
+        <button onClick={run(() => toast(actions.simulate('rejectAfter') ? 'Afgewezen na gesprek' : 'Rond eerst een sollicitatie af'))}>
+          <b>Afwijzing na gesprek</b><small>De sollicitatie wordt afgesloten</small>
+        </button>
+        <button onClick={run(() => toast(actions.simulate('hire') ? 'Aangenomen!' : 'Rond eerst een sollicitatie af'))}>
+          <b>Aangenomen</b><small>De sollicitatie is afgerond</small>
         </button>
         <button onClick={run(() => { actions.logout(); toast('Je bent uitgelogd') })}>
           <b>Uitloggen</b><small>Terug naar de situatie zonder account</small>
@@ -68,24 +80,25 @@ export default function App() {
   const [auth, setAuth] = useState<'login' | 'register' | null>(null)
   const root = route.segs[0] ?? ''
 
-  // Toast bij binnenkomend bericht
-  const total = st.apps.reduce((n, a) => n + unreadCount(a, now), 0)
-  const prev = useRef(total)
+  // Badge: sollicitaties waar iets te doen of nieuw is; toast bij nieuws
+  const total = st.apps.filter((a) => !isClosed(a) ? needsAction(a, now) || isNews(a, now) : isNews(a, now)).length
+  const news = st.apps.filter((a) => isNews(a, now))
+  const prev = useRef(news.length)
   useEffect(() => {
-    if (total > prev.current && !(root === 'berichten' && route.segs[1])) {
-      const a = st.apps.find((x) => unreadCount(x, now) > 0)
-      const last = a && delivered(a, now).filter((m) => m.from !== 'me').at(-1)
-      if (a && last) toast(`Nieuw: ${last.subject ?? vacancyById(a.vacancyId)?.company}`, { label: 'Open', run: () => go('/berichten/' + a.id) })
+    if (news.length > prev.current && !(root === 'sollicitaties' && route.segs[1])) {
+      const a = news[0]
+      const v = vacancyById(a.vacancyId)
+      if (a && v) toast(`Nieuws over ${v.title} bij ${v.company}`, { label: 'Open', run: () => go('/sollicitaties/' + a.id) })
     }
-    prev.current = total
-  }, [total]) // eslint-disable-line react-hooks/exhaustive-deps
+    prev.current = news.length
+  }, [news.length]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Startroute: direct de app in
   useEffect(() => {
     if (!root) go(st.profiles.length ? '/feed' : '/zoeken', true)
   }, [root]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const bare = ['vacature', 'solliciteren', ''].includes(root)
+  const bare = ['vacature', ''].includes(root)
   const hideNav = bare || route.segs.length > 1 || root === 'vergelijk'
 
   let screen
@@ -96,8 +109,7 @@ export default function App() {
     case 'vergelijk': screen = <Compare route={route} />; break
     case 'vacature': screen = <Detail key={route.segs[1]} vid={vacancyIdFrom(route.segs[1])} route={route} />; break
     case 'vacatures': screen = <Landing key={route.segs[1]} route={route} />; break
-    case 'solliciteren': screen = <Apply key={route.segs[1]} route={route} />; break
-    case 'berichten': screen = <Messages route={route} />; break
+    case 'sollicitaties': screen = <Applications route={route} />; break
     case 'profiel': screen = <ProfileScreen route={route} />; break
     default: screen = null
   }
@@ -112,7 +124,7 @@ export default function App() {
             {TABS.map((t) => (
               <a key={t.to} href={href(t.to)} className={root === t.to.slice(1) ? 'on' : ''}>
                 {t.label}
-                {t.to === '/berichten' && total > 0 && <i className="dot inline">{total}</i>}
+                {t.to === '/sollicitaties' && total > 0 && <i className="dot inline">{total}</i>}
                 {t.to === '/bewaard' && st.saved.length > 0 && <i className="dot inline soft">{st.saved.length}</i>}
               </a>
             ))}
@@ -120,7 +132,7 @@ export default function App() {
           <div className="head-account">
             <Bell className="bell-head" />
             {st.profile.created ? (
-              <a href={href('/profiel')} className="who" title="Mijn account"><span className="avatar">{st.profile.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>{st.profile.name.split(' ')[0]}</a>
+              <a href={href('/profiel')} className="who" title="Mijn account"><span className="avatar">{st.profile.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>{st.profile.name.split(' ')[0] || 'Account'}</a>
             ) : (
               <>
                 <button className="head-link" onClick={() => setAuth('login')}>Inloggen</button>
@@ -137,7 +149,7 @@ export default function App() {
             <a key={t.to} href={href(t.to)} className={root === t.to.slice(1) ? 'on' : ''}>
               <span className="tab-ico">
                 <Icon n={t.icon} size={22} />
-                {t.to === '/berichten' && total > 0 && <i className="dot">{total}</i>}
+                {t.to === '/sollicitaties' && total > 0 && <i className="dot">{total}</i>}
                 {t.to === '/bewaard' && st.saved.length > 0 && <i className="dot soft">{st.saved.length}</i>}
               </span>
               {t.label}
@@ -149,6 +161,7 @@ export default function App() {
       <button className="demo-fab" aria-label="Demo-opties" onClick={openDemo}><Icon n="gear" size={16} /> Demo</button>
       {st.welcomeOpen && <Welcome />}
       <AccountModal open={!!auth} start={auth ?? 'register'} onClose={() => setAuth(null)} onDone={() => toast('Welkom bij Swipe4Work')} title={auth === 'login' ? 'Inloggen' : 'Maak je account aan'} />
+      <AuthHost />
       <ToastHost />
       <DemoSheet open={demo} onClose={closeDemo} />
     </div>

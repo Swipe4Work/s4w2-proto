@@ -421,7 +421,7 @@ export function screeningFor(v: Vacancy): Question[] {
   else if (sec === 'hor') qs.push({ id: 'weekend', type: 'yesno', q: 'Kun je ook in weekenden en op feestdagen werken?' })
   else if (sec === 'ict') qs.push({ id: 'exp', type: 'choice', q: 'Hoeveel jaar werkervaring heb je in dit vakgebied?', options: ['0–2 jaar', '2–5 jaar', '5+ jaar'] })
   else qs.push({ id: 'remote', type: 'yesno', q: 'Is af en toe thuiswerken voor jou een voorwaarde?' })
-  qs.push({ id: 'why', type: 'text', q: `Wat spreekt je het meest aan in de functie ${v.title.toLowerCase()}? (één of twee zinnen is genoeg)` })
+  qs.push({ id: 'why', type: 'text', q: `Motivatie: waarom wil je graag bij ${v.company} werken als ${v.title.toLowerCase()}? (een paar zinnen is genoeg)` })
   return qs
 }
 

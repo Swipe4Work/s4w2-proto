@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { type Blocklist, type Filters, type Question, SLOTS, autoName, screeningFor, setBlocklist, vacancyById, withDefaults } from './data'
+import { type Blocklist, type Filters, SLOTS, autoName, screeningFor, setBlocklist, vacancyById, withDefaults } from './data'
 
 export type SearchProfile = { id: string; name: string; prefs: Filters; notify: boolean; scout: boolean }
 export type Job = { id: string; functie: string; bedrijf: string; plaats: string; van: string; tot: string; omschrijving: string }
@@ -25,6 +25,22 @@ export type Profile = {
   talen: Taal[]
   cursussen: string[]
 }
+
+export const profileChecks = (p: Profile): [string, boolean][] => [
+  ['Korte functieomschrijving', !!p.headline],
+  ['Over mij', !!p.summary],
+  ['Werkervaring', p.werk.length > 0],
+  ['Opleiding', p.opleidingen.length > 0],
+  ['Minstens 3 skills', p.skills.length >= 3],
+  ['Talen', p.talen.length > 0],
+  ['Telefoonnummer en woonplaats', !!p.phone && !!p.city],
+]
+export const profilePct = (p: Profile) => {
+  const c = profileChecks(p)
+  return Math.round((c.filter(([, ok]) => ok).length / c.length) * 100)
+}
+/** Minimaal profielpercentage om te mogen solliciteren. */
+export const MIN_PROFILE = 70
 
 export const DEMO_CV: Cv = {
   file: 'cv-sam-jansen.pdf',
@@ -55,30 +71,24 @@ export const DEMO_CV: Cv = {
   rijbewijs: 'B',
 }
 
-export type Msg = {
-  id: string
-  from: 'employer' | 'system' | 'me'
-  who: string
-  at: number // moment van aflevering; in de toekomst = nog onderweg
-  subject?: string
-  body: string
-  kind: 'text' | 'screening' | 'skills' | 'invite'
-  questions?: Question[]
-  answers?: Record<string, string>
-  missing?: string[]
-  slots?: string[]
-  chosen?: string
-  done?: boolean
-  read?: boolean
-}
-
+export type Phase = 'prepare' | 'sent' | 'interest' | 'interview' | 'rejected' | 'hired'
+export type Outcome = { kind: 'rejected' | 'hired'; reason?: string; at: number; afterInterview: boolean }
 export type Application = {
   id: string
   vacancyId: string
   createdAt: number
-  screeningDone: boolean
-  skillsDone: boolean
-  thread: Msg[]
+  /** Antwoorden op de screeningsvragen (incl. motivatie); null = nog niet beantwoord. */
+  answers: Record<string, string> | null
+  /** Skills die je bij deze sollicitatie hebt toegevoegd; null = nog niet gekeken. */
+  skillsAdded: string[] | null
+  /** Moment waarop de sollicitatie naar de werkgever is gegaan; null = nog in voorbereiding. */
+  sentAt: number | null
+  /** Moment waarop de werkgever interesse toont (gesimuleerd, kan in de toekomst liggen). */
+  interestAt: number | null
+  slot: string | null
+  outcome: Outcome | null
+  /** Laatste fase die je hebt bekeken; verschilt die van de huidige fase, dan is er nieuws. */
+  seen: Phase
 }
 
 export type State = {
@@ -149,6 +159,8 @@ function load(): State {
       merged.profiles = merged.profiles.filter((p) => p.id !== 'default')
       if (!merged.profiles.some((p) => p.id === merged.activeProfileId)) merged.activeProfileId = merged.profiles[0]?.id ?? ''
       merged.onboarded = true
+      // oude sollicitaties (chatmodel) zijn niet meer te tonen
+      merged.apps = (merged.apps as Application[]).filter((a) => 'answers' in a && 'seen' in a)
       merged.drafts = {}
       // oude filters (sector, minSalary, ...) opschonen en aanvullen
       merged.profiles = merged.profiles.map((p) => ({ ...p, prefs: withDefaults(p.prefs) }))
@@ -160,10 +172,12 @@ function load(): State {
   return initial()
 }
 
+export const getState = () => state
 let state: State = load()
 setBlocklist(state.blocked)
 const listeners = new Set<() => void>()
 function set(next: State) {
+  next = advance(next)
   state = next
   setBlocklist(next.blocked)
   try {
@@ -194,59 +208,74 @@ const id = () => Date.now().toString(36) + (uid++).toString(36)
 
 // Afgeleide data -----------------------------------------------------------
 
-export const delivered = (a: Application, now: number) => a.thread.filter((m) => m.at <= now).sort((x, y) => x.at - y.at)
-export const needsAction = (a: Application, now: number) => delivered(a, now).some((m) => !m.done && (m.kind === 'screening' || m.kind === 'skills' || m.kind === 'invite') && m.from !== 'me')
-export const unreadCount = (a: Application, now: number) => delivered(a, now).filter((m) => m.from !== 'me' && !m.read).length
-
-/** 1 Vragen beantwoorden (nog niet verstuurd) · 2 Verstuurd naar werkgever · 3 Uitnodiging / gesprek */
-export function stage(a: Application, now: number) {
-  const d = delivered(a, now)
-  if (d.some((m) => m.kind === 'invite')) return 3
-  if (d.some((m) => m.from === 'system' && m.subject === 'Sollicitatie compleet')) return 2
-  return 1
+export const skillsMissing = (a: Application, p: Profile) => {
+  const have = p.skills.map((x) => x.toLowerCase())
+  return (vacancyById(a.vacancyId)?.skills ?? []).filter((sk) => !have.includes(sk.toLowerCase()))
 }
-export const STAGES = ['Gestart', 'Vragen beantwoorden', 'Verstuurd naar werkgever', 'Gesprek']
+export const profileOk = (p: Profile) => profilePct(p) >= MIN_PROFILE
+export const skillsDone = (a: Application, p: Profile) => a.skillsAdded !== null || skillsMissing(a, p).length === 0
+export const prepDone = (a: Application, p: Profile) => ({ profile: profileOk(p), screening: !!a.answers, skills: skillsDone(a, p) })
+export const openTasks = (a: Application, p: Profile) => Object.values(prepDone(a, p)).filter((x) => !x).length
 
-/** Aantal onderdelen (vragen, skills) dat je nog moet afronden voordat de sollicitatie wordt verstuurd. */
-export const openTasks = (a: Application, now: number) => delivered(a, now).filter((m) => !m.done && (m.kind === 'screening' || m.kind === 'skills')).length
-export const invitePending = (a: Application, now: number) => delivered(a, now).some((m) => m.kind === 'invite' && !m.done)
+export function phase(a: Application, now: number): Phase {
+  if (a.outcome) return a.outcome.kind
+  if (!a.sentAt) return 'prepare'
+  if (a.slot) return 'interview'
+  if (a.interestAt && a.interestAt <= now) return 'interest'
+  return 'sent'
+}
+export const isClosed = (a: Application) => !!a.outcome
+export const needsAction = (a: Application, now: number) => ['prepare', 'interest'].includes(phase(a, now))
+export const isNews = (a: Application, now: number) => ['interest', 'rejected', 'hired'].includes(phase(a, now)) && a.seen !== phase(a, now)
 
-export type Status = { label: string; hint: string; tone: 'todo' | 'sent' | 'invite' | 'done' }
-export function statusOf(a: Application, now: number): Status {
-  const s = stage(a, now)
-  const open = openTasks(a, now)
+export const STAGES = ['Voorbereiden', 'Verzonden', 'Interesse', 'Gesprek', 'Afgerond']
+export const stageIndex = (ph: Phase) => ({ prepare: 0, sent: 1, interest: 2, interview: 3, rejected: 4, hired: 4 })[ph]
+
+export type Status = { label: string; hint: string; tone: 'todo' | 'sent' | 'invite' | 'done' | 'closed' | 'hired' }
+export function statusOf(a: Application, p: Profile, now: number): Status {
+  const ph = phase(a, now)
   const company = vacancyById(a.vacancyId)?.company ?? 'de werkgever'
-  if (s === 1) return { label: 'Nog niet verstuurd', tone: 'todo', hint: open > 0 ? `Beantwoord eerst ${open === 1 ? 'nog 1 onderdeel' : `nog ${open} onderdelen`}. Pas daarna ziet ${company} je sollicitatie.` : 'Er komt nog een bericht met vragen binnen. Pas daarna wordt je sollicitatie verstuurd.' }
-  if (s === 2) return { label: 'Verstuurd naar werkgever', tone: 'sent', hint: `${company} bekijkt je sollicitatie. Je hoort snel van ze.` }
-  if (invitePending(a, now)) return { label: 'Uitnodiging: kies een moment', tone: 'invite', hint: `${company} wil kennismaken. Kies een moment dat jou past.` }
-  return { label: 'Gesprek gepland', tone: 'done', hint: `Je afspraak met ${company} staat.` }
+  const open = openTasks(a, p)
+  switch (ph) {
+    case 'prepare': return { label: 'Sollicitatie voorbereiden', tone: 'todo', hint: `Nog ${open === 1 ? '1 onderdeel' : `${open} onderdelen`} af te ronden. Pas daarna wordt je sollicitatie naar ${company} verzonden.` }
+    case 'sent': return { label: 'Sollicitatie verzonden', tone: 'sent', hint: `${company} heeft je sollicitatie ontvangen en bekijkt die.` }
+    case 'interest': return { label: `${company} heeft interesse`, tone: 'invite', hint: 'Ze nemen contact met je op. Je kunt alvast een moment voor een gesprek voorstellen.' }
+    case 'interview': return { label: 'Gesprek gepland', tone: 'done', hint: `${a.slot} bij ${company}.` }
+    case 'rejected': return { label: 'Afgewezen', tone: 'closed', hint: a.outcome?.reason ?? 'De sollicitatie is afgesloten.' }
+    case 'hired': return { label: 'Aangenomen', tone: 'hired', hint: `Gefeliciteerd, ${company} wil met je verder.` }
+  }
 }
 
 export type Notif = { id: string; tone: 'todo' | 'info' | 'warn'; title: string; text: string; to: string; at: number }
-/** Meldingen voor het belletje: acties die op jou wachten, nieuwe berichten en de account-hint. */
+/** Meldingen voor het belletje: acties die op jou wachten, nieuws over sollicitaties en de account-hint. */
 export function notifications(st: State, now: number): Notif[] {
   const out: Notif[] = []
   for (const a of st.apps) {
     const v = vacancyById(a.vacancyId)!
-    const d = delivered(a, now)
-    const s = statusOf(a, now)
-    if (s.tone === 'todo' && openTasks(a, now) > 0) out.push({ id: a.id, tone: 'todo', title: `${v.title} is nog niet verstuurd`, text: s.hint, to: '/berichten/' + a.id, at: d.at(-1)?.at ?? a.createdAt })
-    else if (s.tone === 'invite') out.push({ id: a.id, tone: 'todo', title: `Uitnodiging van ${v.company}`, text: 'Kies een moment voor een kennismaking.', to: '/berichten/' + a.id, at: d.at(-1)?.at ?? a.createdAt })
-    else if (unreadCount(a, now) > 0) {
-      const last = d.filter((m) => m.from !== 'me' && !m.read).at(-1)
-      out.push({ id: a.id, tone: 'info', title: `Nieuw bericht van ${v.company}`, text: last?.subject ?? v.title, to: '/berichten/' + a.id, at: last?.at ?? a.createdAt })
-    }
+    const ph = phase(a, now)
+    const s = statusOf(a, st.profile, now)
+    const at = a.outcome?.at ?? a.sentAt ?? a.createdAt
+    if (ph === 'prepare') out.push({ id: a.id, tone: 'todo', title: `${v.title}: nog niet verzonden`, text: s.hint, to: '/sollicitaties/' + a.id, at })
+    else if (isNews(a, now)) out.push({ id: a.id, tone: 'info', title: ph === 'interest' ? `${v.company} heeft interesse` : ph === 'hired' ? `Aangenomen bij ${v.company}` : `Update van ${v.company}`, text: s.hint, to: '/sollicitaties/' + a.id, at: ph === 'interest' ? a.interestAt ?? at : at })
   }
   out.sort((x, y) => (x.tone === y.tone ? y.at - x.at : x.tone === 'todo' ? -1 : 1))
   if (!st.profile.created && (st.saved.length > 0 || st.profiles.length > 0)) out.push({ id: 'account', tone: 'warn', title: 'Je gegevens staan alleen op dit apparaat', text: 'Maak een account om je bewaarde vacatures en zoekprofielen veilig te houden.', to: '/bewaard', at: 0 })
   return out
 }
 
-// Acties ------------------------------------------------------------------
+/** Zodra profiel, vragen en skills op orde zijn, gaat de sollicitatie vanzelf naar de werkgever. */
+function advance(s: State): State {
+  let changed = false
+  const apps = s.apps.map((a) => {
+    if (a.sentAt || !(profileOk(s.profile) && a.answers && skillsDone(a, s.profile))) return a
+    changed = true
+    const t = Date.now()
+    return { ...a, sentAt: t, interestAt: t + 14000 }
+  })
+  return changed ? { ...s, apps } : s
+}
 
-const sys = (body: string, subject: string, delay: number, extra: Partial<Msg> = {}): Msg => ({
-  id: id(), from: 'system', who: 'Swipe4Work', at: Date.now() + delay, subject, body, kind: 'text', read: false, ...extra,
-})
+// Acties ------------------------------------------------------------------
 
 export const actions = {
   /** Bewaar de voorgestelde (aangevinkte) zoekprofielen uit het cv. */
@@ -327,8 +356,15 @@ export const actions = {
   register(name: string, email: string) {
     update((s) => ({ ...s, profile: { ...s.profile, created: true, name: name.trim(), email: email.trim() } }))
   },
-  login(email: string) {
-    update((s) => ({ ...s, profile: { ...s.profile, created: true, email: email.trim(), name: s.profile.name || email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) } }))
+  /** Gesimuleerd: een account met alleen een e-mailadres of telefoonnummer (of via Google/LinkedIn). */
+  signup(identifier: string, name = '') {
+    const t = identifier.trim()
+    const isMail = t.includes('@')
+    const nice = isMail ? t.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : ''
+    update((s) => ({ ...s, profile: { ...s.profile, created: true, name: s.profile.name || name || nice, email: isMail ? t : s.profile.email, phone: !isMail && !s.profile.phone ? t : s.profile.phone } }))
+  },
+  login(identifier: string) {
+    actions.signup(identifier)
   },
   logout() {
     update((s) => ({ ...s, profile: { ...s.profile, created: false } }))
@@ -338,88 +374,52 @@ export const actions = {
   },
 
   apply(vid: string): string {
-    const v = vacancyById(vid)!
     const existing = state.apps.find((a) => a.vacancyId === vid)
     if (existing) return existing.id
-    const have = state.profile.skills.map((x) => x.toLowerCase())
-    const missing = v.skills.filter((sk) => !have.includes(sk.toLowerCase()))
-    const first = state.profile.name.split(' ')[0] || 'daar'
-    const thread: Msg[] = [
-      sys(`Hoi ${first}, je sollicitatie voor ${v.title} bij ${v.company} is gestart, maar nog niet verstuurd. Zonder cv of motivatiebrief, dat hoeft hier niet.\n\nBeantwoord eerst een paar korte vragen. Pas daarna ziet ${v.company} je sollicitatie. Dat scheelt hen tijd, en jou een hoop heen-en-weer.`, 'Sollicitatie gestart', 0),
-      sys(`${v.company} wil graag een paar dingen weten die niet in je profiel staan. Beantwoord ze rustig, het zijn er ${screeningFor(v).length}.`, 'Een paar vragen van ' + v.company, 4000, { kind: 'screening', questions: screeningFor(v) }),
-    ]
-    if (missing.length)
-      thread.push(sys(`${v.company} zoekt iemand met de volgende skills. Een paar daarvan staan nog niet in je profiel. Heb je ze wel? Voeg ze dan direct toe, dan komt je sollicitatie sterker binnen. Heb je ze niet? Geen probleem, je kunt gewoon solliciteren.`, 'Skills die ' + v.company + ' zoekt', 9000, { kind: 'skills', missing }))
-    const app: Application = { id: id(), vacancyId: vid, createdAt: Date.now(), screeningDone: false, skillsDone: missing.length === 0, thread }
-    update((s) => {
-      return { ...s, onboarded: true, saved: s.saved.filter((x) => x !== vid), apps: [app, ...s.apps] }
-    })
+    const app: Application = { id: id(), vacancyId: vid, createdAt: Date.now(), answers: null, skillsAdded: null, sentAt: null, interestAt: null, slot: null, outcome: null, seen: 'prepare' }
+    update((s) => ({ ...s, onboarded: true, saved: s.saved.filter((x) => x !== vid), apps: [app, ...s.apps] }))
     return app.id
   },
-
-  answerScreening(aid: string, mid: string, answers: Record<string, string>) {
-    patchApp(aid, (a) => {
-      const v = vacancyById(a.vacancyId)!
-      const thread = a.thread.map((m) => (m.id === mid ? { ...m, done: true, answers } : m))
-      thread.push({ id: id(), from: 'me', who: 'Jij', at: Date.now(), subject: 'Je hebt de vragen beantwoord', body: 'Je antwoorden zijn bewaard bij je sollicitatie.', kind: 'text', read: true })
-      void v
-      return { ...a, screeningDone: true, thread }
-    })
-    completeIfReady(aid)
+  saveAnswers(aid: string, answers: Record<string, string>) {
+    patchApp(aid, (a) => ({ ...a, answers }))
   },
-  resolveSkills(aid: string, mid: string, added: string[]) {
+  resolveSkills(aid: string, added: string[]) {
     update((s) => ({ ...s, profile: { ...s.profile, skills: [...new Set([...s.profile.skills, ...added])] } }))
-    patchApp(aid, (a) => ({
-      ...a,
-      skillsDone: true,
-      thread: [
-        ...a.thread.map((m) => (m.id === mid ? { ...m, done: true, answers: { added: added.join(', ') } } : m)),
-        { id: id(), from: 'me', who: 'Jij', at: Date.now(), subject: 'Skills afgerond', body: added.length ? `Toegevoegd aan je profiel: ${added.join(', ')}.` : 'Je laat je profiel zoals het is.', kind: 'text', read: true },
-      ],
-    }))
-    completeIfReady(aid)
+    patchApp(aid, (a) => ({ ...a, skillsAdded: added }))
   },
-  pickSlot(aid: string, mid: string, slot: string) {
-    patchApp(aid, (a) => {
-      const v = vacancyById(a.vacancyId)!
-      return {
-        ...a,
-        thread: [
-          ...a.thread.map((m) => (m.id === mid ? { ...m, done: true, chosen: slot } : m)),
-          { id: id(), from: 'me', who: 'Jij', at: Date.now(), subject: 'Moment gekozen', body: `Je hebt ${slot.toLowerCase()} gekozen.`, kind: 'text', read: true },
-          { id: id(), from: 'employer', who: `${v.contact} · ${v.company}`, at: Date.now() + 3500, subject: 'Afspraak bevestigd', body: `Top, genoteerd voor ${slot.toLowerCase()}. Je kunt gewoon binnenlopen bij ons kantoor in ${v.city}, vraag bij de ingang naar ${v.contact.split(' ')[0]}. We zetten de koffie alvast klaar. Tot dan!`, kind: 'text', read: false },
-        ],
-      }
-    })
+  pickSlot(aid: string, slot: string) {
+    patchApp(aid, (a) => ({ ...a, slot }))
   },
-  reply(aid: string, text: string) {
-    patchApp(aid, (a) => {
-      const v = vacancyById(a.vacancyId)!
-      return {
-        ...a,
-        thread: [
-          ...a.thread,
-          { id: id(), from: 'me', who: 'Jij', at: Date.now(), body: text, kind: 'text', read: true },
-          { id: id(), from: 'employer', who: `${v.contact} · ${v.company}`, at: Date.now() + 6000, subject: 'Re: je bericht', body: `Dank voor je reactie! Ik heb het bij je sollicitatie gezet en kom er deze week op terug.\n\nGroet, ${v.contact.split(' ')[0]}`, kind: 'text', read: false },
-        ],
-      }
-    })
-  },
-  markRead(aid: string) {
+  /** Je hebt de huidige stand van deze sollicitatie gezien. */
+  viewApp(aid: string) {
     const a = state.apps.find((x) => x.id === aid)
-    if (!a || !a.thread.some((m) => !m.read && m.at <= Date.now())) return
-    patchApp(aid, (x) => ({ ...x, thread: x.thread.map((m) => (m.at <= Date.now() ? { ...m, read: true } : m)) }))
+    if (!a) return
+    const ph = phase(a, Date.now())
+    if (a.seen !== ph) patchApp(aid, (x) => ({ ...x, seen: ph }))
   },
-  /** Demo: laat alle onderweg zijnde berichten nu binnenkomen. */
-  fastForward() {
-    update((s) => ({ ...s, apps: s.apps.map((a) => ({ ...a, thread: a.thread.map((m) => (m.at > Date.now() ? { ...m, at: Date.now() } : m)) })) }))
-  },
-  /** Demo: werkgever stuurt een los bericht aan de nieuwste sollicitatie. */
-  employerPing() {
-    const a = state.apps[0]
+  /** Demo: werkgever laat nu van zich horen. Geeft false als er geen passende sollicitatie is. */
+  simulate(kind: 'prepare' | 'interest' | 'interview' | 'reject' | 'rejectAfter' | 'hire'): boolean {
+    const now = Date.now()
+    const pick = (fn: (a: Application) => boolean) => state.apps.find(fn)
+    if (kind === 'prepare') {
+      const a = pick((x) => !x.sentAt)
+      if (!a) return false
+      const v = vacancyById(a.vacancyId)!
+      const answers = Object.fromEntries(screeningFor(v).map((q) => [q.id, q.type === 'text' ? 'Ik werk graag in een team waar ik kan groeien.' : q.options?.[0] ?? 'Ja']))
+      update((s) => ({ ...s, profile: fillFromCv(s.profile, DEMO_CV) }))
+      patchApp(a.id, (x) => ({ ...x, answers: x.answers ?? answers, skillsAdded: x.skillsAdded ?? [] }))
+      return true
+    }
+    const a = pick((x) => !!x.sentAt && !x.outcome)
     if (!a) return false
-    const v = vacancyById(a.vacancyId)!
-    patchApp(a.id, (x) => ({ ...x, thread: [...x.thread, { id: id(), from: 'employer', who: `${v.contact} · ${v.company}`, at: Date.now(), subject: 'Even een vraagje', body: `Hoi! Bij het doorlezen van je sollicitatie vroegen we ons af: heb je ervaring met werken in een team van deze grootte? Laat het gerust weten, een paar zinnen is genoeg.`, kind: 'text', read: false }] }))
+    const post = ['Iemand anders aangenomen', 'Een andere kandidaat sluit beter aan', 'Salariswensen liggen te ver uit elkaar']
+    const pre = ['Iemand anders aangenomen', 'Te weinig werkervaring', 'Je ervaring sluit niet genoeg aan', 'De vacature is ingetrokken']
+    const rnd = (l: string[]) => l[Math.floor(Math.random() * l.length)]
+    if (kind === 'interest') patchApp(a.id, (x) => ({ ...x, interestAt: now }))
+    else if (kind === 'interview') patchApp(a.id, (x) => ({ ...x, interestAt: x.interestAt ?? now, slot: x.slot ?? SLOTS[0] }))
+    else if (kind === 'reject') patchApp(a.id, (x) => ({ ...x, outcome: { kind: 'rejected', reason: rnd(pre), at: now, afterInterview: !!x.slot } }))
+    else if (kind === 'rejectAfter') patchApp(a.id, (x) => ({ ...x, interestAt: x.interestAt ?? now, slot: x.slot ?? SLOTS[0], outcome: { kind: 'rejected', reason: rnd(post), at: now, afterInterview: true } }))
+    else patchApp(a.id, (x) => ({ ...x, interestAt: x.interestAt ?? now, slot: x.slot ?? SLOTS[0], outcome: { kind: 'hired', at: now, afterInterview: true } }))
     return true
   },
   reset() {
@@ -431,24 +431,4 @@ export const actions = {
 
 function patchApp(aid: string, fn: (a: Application) => Application) {
   update((s) => ({ ...s, apps: s.apps.map((a) => (a.id === aid ? fn(a) : a)) }))
-}
-
-function completeIfReady(aid: string) {
-  const a = state.apps.find((x) => x.id === aid)
-  if (!a || !a.screeningDone || !a.skillsDone) return
-  if (a.thread.some((m) => m.subject === 'Sollicitatie compleet')) return
-  const v = vacancyById(a.vacancyId)!
-  const first = state.profile.name.split(' ')[0] || 'daar'
-  patchApp(aid, (x) => ({
-    ...x,
-    thread: [
-      ...x.thread,
-      sys(`Dank je wel, ${first}. Je sollicitatie is nu verstuurd en ligt bij ${v.company}. Zij hoeven niets meer na te vragen, dus dit gaat sneller.`, 'Sollicitatie compleet', 2000),
-      {
-        id: id(), from: 'employer', who: `${v.contact} · ${v.company}`, at: Date.now() + 13000, subject: 'Zullen we kennismaken?',
-        body: `Hoi ${first},\n\nBedankt voor je sollicitatie en voor het snelle beantwoorden van de vragen. Dat helpt enorm. We zijn enthousiast en willen je graag leren kennen, bij ons op kantoor in ${v.city} en gewoon onder het genot van een bakje koffie (ongeveer 30 minuten).\n\nKies hieronder een moment dat jou past.\n\nGroet,\n${v.contact}, ${v.contactRole}`,
-        kind: 'invite', slots: SLOTS, read: false,
-      },
-    ],
-  }))
 }

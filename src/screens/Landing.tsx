@@ -95,7 +95,7 @@ export function Landing({ route }: { route: Route }) {
 
   const h1 = onlyCity ? `Vacatures in ${stad}` : `${label} vacatures${stad ? ' in ' + stad : ''}`
   const title = `${h1} | Swipe4Work`
-  const desc = `${exact.length} ${beroep ? beroep.naam.toLowerCase() : ''} vacatures${stad ? ' in en rond ' + stad : ''}. Solliciteer zonder cv of motivatiebrief; de werkgever reageert snel.`.replace('  ', ' ')
+  const desc = `${exact.length} ${beroep ? beroep.naam.toLowerCase() : ''} vacatures${stad ? ' in en rond ' + stad : ''}. Solliciteer in een paar minuten; de werkgever reageert snel.`.replace('  ', ' ')
   useSeo(title, desc, {
     '@context': 'https://schema.org', '@type': 'ItemList', name: title,
     itemListElement: list.slice(0, 10).map((v: Vacancy, i: number) => ({ '@type': 'ListItem', position: i + 1, url: href(vacancyPath(v)), name: `${v.title} bij ${v.company}` })),

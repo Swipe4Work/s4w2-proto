@@ -108,50 +108,45 @@ export function TermsCheck({ checked, onChange }: { checked: boolean; onChange: 
   )
 }
 
-/** Inloggen of account maken (gesimuleerd). */
-export function AuthForm({ onDone, start = 'register', cta = 'Account maken' }: { onDone: () => void; start?: 'register' | 'login'; cta?: string }) {
-  const st = useStore()
+/** Inloggen of account maken met zo min mogelijk gegevens (gesimuleerd). */
+export function AuthForm({ onDone, start = 'register', cta = 'Doorgaan' }: { onDone: () => void; start?: 'register' | 'login'; cta?: string }) {
   const [mode, setMode] = useState(start)
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState(st.profile.email)
+  const [who, setWho] = useState('')
   const [pw, setPw] = useState('')
-  const [agree, setAgree] = useState(false)
-  const okMail = /\S+@\S+\.\S+/.test(email)
-  const valid = mode === 'login' ? okMail && pw.length > 0 : okMail && name.trim().length > 1 && pw.length >= 8 && agree
+  const okWho = /\S+@\S+\.\S+/.test(who) || who.replace(/\D/g, '').length >= 9
+  const valid = okWho && (mode === 'login' ? pw.length > 0 : pw.length >= 8)
   function submit() {
     if (!valid) return
-    if (mode === 'login') actions.login(email)
-    else actions.register(name, email)
+    actions.signup(who)
     onDone()
   }
   function social(who: string) {
-    actions.register(DEMO_CV.name, DEMO_CV.email.replace('example.nl', who.toLowerCase() + '.example'))
+    actions.signup(DEMO_CV.email.replace('example.nl', who.toLowerCase() + '.example'), DEMO_CV.name)
     onDone()
   }
   return (
     <div className="auth">
-      <div className="seg" role="tablist">
-        <button role="tab" aria-selected={mode === 'register'} className={mode === 'register' ? 'on' : ''} onClick={() => setMode('register')}>Account maken</button>
-        <button role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'on' : ''} onClick={() => setMode('login')}>Inloggen</button>
-      </div>
       <div className="social">
         {['Google', 'LinkedIn'].map((w) => <button key={w} className="social-btn" onClick={() => social(w)}><i>{w[0]}</i>Doorgaan met {w}</button>)}
       </div>
-      <p className="or"><span>of met e-mail</span></p>
+      <p className="or"><span>of met e-mailadres of telefoonnummer</span></p>
       <form onSubmit={(e) => { e.preventDefault(); submit() }}>
-        {mode === 'register' && <label className="field"><span>Naam</span><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Voor- en achternaam" autoComplete="name" /></label>}
-        <label className="field"><span>E-mailadres</span><input value={email} onChange={(e) => setEmail(e.target.value)} type="email" placeholder="jij@voorbeeld.nl" autoComplete="email" /></label>
+        <label className="field"><span>E-mailadres of telefoonnummer</span><input value={who} onChange={(e) => setWho(e.target.value)} placeholder="jij@voorbeeld.nl of 06 12 34 56 78" autoComplete="username" /></label>
         <PasswordField value={pw} onChange={setPw} hint={mode === 'register' ? 'Minimaal 8 tekens' : null} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
-        {mode === 'register' && <TermsCheck checked={agree} onChange={setAgree} />}
         <Btn full kind="primary" disabled={!valid} onClick={submit}>{mode === 'login' ? 'Inloggen' : cta}</Btn>
       </form>
-      <p className="muted small-note center">Demo: er is geen echte server, elk wachtwoord werkt en er wordt niets opgeslagen buiten deze browser.</p>
+      <p className="muted small-note center">
+        {mode === 'register'
+          ? <>Door verder te gaan ga je akkoord met de voorwaarden en het privacybeleid. Heb je al een account? <button className="link" onClick={() => setMode('login')}>Inloggen</button></>
+          : <>Nog geen account? <button className="link" onClick={() => setMode('register')}>Account maken</button></>}
+      </p>
+      <p className="muted small-note center">Demo: er is geen echte server, elk wachtwoord werkt.</p>
     </div>
   )
 }
 
 /** Popup om je account aan te maken, in te loggen of je gegevens aan te passen. */
-export function AccountModal({ open, onClose, onDone, title = 'Maak je account aan', intro, cta = 'Account maken', start }: { open: boolean; onClose: () => void; onDone: () => void; title?: string; intro?: string; cta?: string; start?: 'register' | 'login' }) {
+export function AccountModal({ open, onClose, onDone, title = 'Maak je account aan', intro, cta = 'Doorgaan', start }: { open: boolean; onClose: () => void; onDone: () => void; title?: string; intro?: string; cta?: string; start?: 'register' | 'login' }) {
   const created = useStore().profile.created
   return (
     <Modal open={open} onClose={onClose} title={title}>

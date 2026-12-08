@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { type Vacancy, agoLabel, distanceTo, hoursLabel, photoOf, salaryLabel, sectorOf, search } from '../data'
 import { type Route, go, href } from '../router'
 import { type SearchProfile, type State, actions, useStore } from '../store'
+import { startApply } from '../auth'
 import { Icon, TopBar, toast, useDesktop } from '../ui'
 import { DetailDrawer } from './Detail'
 import { NoProfile } from './Filters'
@@ -157,7 +158,7 @@ function ForYou({ route }: { route: Route }) {
                   </p>
                   <div className="fy-actions" onDoubleClick={(e) => e.stopPropagation()}>
                     <button className="fy-btn ghost" onClick={() => open(v.id)}>Details</button>
-                    <button className="fy-btn apply" onClick={() => go('/solliciteren/' + v.id)}>Solliciteer direct <Icon n="arrow" size={16} /></button>
+                    <button className="fy-btn apply" onClick={() => startApply(v.id)}>Solliciteer direct <Icon n="arrow" size={16} /></button>
                   </div>
                 </div>
                 <div className="fy-rail" onDoubleClick={(e) => e.stopPropagation()}>

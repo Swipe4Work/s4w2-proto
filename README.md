@@ -10,12 +10,13 @@ Gebaseerd op het concept "Swipe4Work2" (Notion) en de huisstijl van swipe4work.n
 - Cv uploaden en zoekprofielen laten voorstellen kan op verzoek (geen popup meer)
 - **Zoeken** met zoekprofielen als tabs en filters, zonder je zoekprofiel aan te passen; opslaan als **zoekprofiel** met meldingen
 - **Bewaard** (shortlist) en **vergelijken**
-- **Solliciteren** met profiel pas op het laatste moment
-- **Berichten** als tijdlijn met meldingen en formulieren, met een duidelijke status per sollicitatie: pas na het beantwoorden
-  van de screeningsvragen en skills is hij *verstuurd*; daarna een uitnodiging voor een gesprek. Belletje met alles wat nog moet
-- **Profiel** met volledig cv: werkervaring, opleidingen, skills, talen, cursussen; bewaren/berichten sturen aan op een account
+- **Solliciteren**: een popup vraagt alleen om een account (Google, LinkedIn of e-mail/telefoon + wachtwoord); daarna staat de sollicitatie direct onder Sollicitaties
+- **Sollicitaties** met filter (alle, actie nodig, open, gesloten) en per sollicitatie fases als blokken: profiel op orde (%), vragen incl. motivatie,
+  skills, verzonden, reactie werkgever, gesprek, besluit (afgewezen met reden of aangenomen). Actieve blokken staan open, afgeronde zijn ingeklapt.
+  Pas als de eerste drie klaar zijn wordt de sollicitatie verzonden. Belletje met alles wat nog moet
+- **Profiel** met volledig cv: werkervaring, opleidingen, skills, talen, cursussen; bewaren/sollicitaties sturen aan op een account
 - **Scouting**-schakelaar en deel-knop (WhatsApp / Web Share)
-- **Demo-menu** (rechtsboven): binnenkomst via Google of social ad, berichten vooruitspoelen, reset
+- **Demo-menu** (rechtsboven): binnenkomst via Google of social ad, sollicitatie-fases doorlopen (interesse, gesprek, afwijzing, aangenomen), reset
 
 ## Draaien
 ```bash

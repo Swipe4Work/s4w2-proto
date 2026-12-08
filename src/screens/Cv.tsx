@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react'
-import { type Edu, type Job, type Taal, DEMO_CV, actions, useStore } from '../store'
+import { type Edu, type Job, type Taal, DEMO_CV, actions, profileChecks, useStore } from '../store'
 import { Btn, Chip, Icon, Modal, toast } from '../ui'
 import { AccountModal } from './ProfileBuilder'
 
@@ -96,15 +96,7 @@ export function CvTab() {
   const [reading, setReading] = useState(false)
   const [account, setAccount] = useState(false)
 
-  const checks: [string, boolean][] = [
-    ['Korte functieomschrijving', !!p.headline],
-    ['Over mij', !!p.summary],
-    ['Werkervaring', p.werk.length > 0],
-    ['Opleiding', p.opleidingen.length > 0],
-    ['Minstens 3 skills', p.skills.length >= 3],
-    ['Talen', p.talen.length > 0],
-    ['Telefoonnummer en woonplaats', !!p.phone && !!p.city],
-  ]
+  const checks = profileChecks(p)
   const done = checks.filter(([, ok]) => ok).length
   const pct = Math.round((done / checks.length) * 100)
   const missing = checks.filter(([, ok]) => !ok).map(([l]) => l)
